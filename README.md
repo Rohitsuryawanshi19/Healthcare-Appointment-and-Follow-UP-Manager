@@ -68,20 +68,19 @@ CareFlow is a full-stack healthcare platform built with **React, Node.js, Expres
 
 ## 🔄 Key Workflows
 
-### 1️⃣ Appointment Booking & Slot Protection
+### 1. Appointment Booking & Slot Protection
 
 A slot is **temporarily held for 5 minutes** while the patient confirms, so two patients cannot complete a booking for the same slot at the same time. Availability is computed from the doctor's schedule, leave, and active bookings.
 
 ```mermaid
 sequenceDiagram
-    autonumber
     actor Patient
     participant UI as Patient Portal
     participant API as Express API
     participant DB as MongoDB
     participant Notify as Notifications
 
-    Patient->>UI: Select doctor, clinic, date
+    Patient->>UI: Select doctor, clinic and date
     UI->>API: Request availability
     API->>DB: Read schedule, leave and active bookings
     DB-->>API: Availability data
@@ -110,24 +109,24 @@ sequenceDiagram
 | **Confirmation** | Hold is validated server-side before the appointment is persisted. |
 | **After booking** | Confirmation notification triggered; rescheduling and cancellation supported. |
 
-### 2️⃣ Health Record Access & Consent
+### 2. Health Record Access & Consent
 
 Records stay **private by default**. Access is only granted through explicit, scoped consent, and every access is traceable.
 
 ```mermaid
 flowchart TD
-    A["📄 Patient uploads health document"] --> B["Validate document & ownership"]
-    B --> C["🔒 Store in private storage"]
-    C --> D["Create record metadata & provenance"]
+    A["Patient uploads health document"] --> B["Validate document and ownership"]
+    B --> C["Store document in private storage"]
+    C --> D["Create record metadata and provenance"]
     D --> E["Record appears in Health Vault"]
     E --> F{"Share with someone?"}
     F -- "No" --> G["Record stays private"]
     F -- "Yes" --> H["Create scoped consent grant"]
     H --> I["Authorized person requests access"]
-    I --> J{"Grant valid, in scope<br/>and not revoked?"}
-    J -- "Yes" --> K["🔗 Issue short-lived signed URL"]
-    J -- "No" --> L["⛔ Access denied"]
-    K --> M["📝 Access recorded in audit trail"]
+    I --> J{"Grant valid, in scope and not revoked?"}
+    J -- "Yes" --> K["Issue short-lived signed access URL"]
+    J -- "No" --> L["Access denied"]
+    K --> M["Record access in audit trail"]
     G --> N["Patient can revoke or change sharing anytime"]
     M --> N
 ```
@@ -140,15 +139,15 @@ flowchart TD
 | **Revocation** | Patients can revoke sharing; revoked grants are denied. |
 | **Audit trail** | Access events are logged for traceability. |
 
-### 3️⃣ Consultation → Continuity of Care
+### 3. Patient Care Journey
 
 ```mermaid
 flowchart LR
     A["Discover Doctor"] --> B["Book Appointment"]
     B --> C["Consultation"]
-    C --> D["Notes & Prescription"]
-    D --> E["Care Plan / Referral"]
-    E --> F["Medication & Follow-up"]
+    C --> D["Clinical Notes and Prescription"]
+    D --> E["Care Plan or Referral"]
+    E --> F["Medication and Follow-up"]
     F --> G["Health Timeline"]
 ```
 
@@ -156,45 +155,135 @@ flowchart LR
 
 ## 🏗️ System Architecture
 
-React frontend → Express REST API → MongoDB. The backend handles authentication, authorization, validation, business rules, and integrations.
+CareFlow follows a layered architecture: a React frontend, an Express REST API, and MongoDB for persistence. The API applies authentication, role and resource authorization, validation, and domain rules before touching the database or external services.
+
+### High-Level Architecture
 
 ```mermaid
 flowchart TB
-    subgraph UI["Frontend — React 18 + Vite"]
-        P["Patient Portal"]
-        D["Doctor Workspace"]
-        R["Reception Portal"]
-        A["Admin / Organization Portal"]
-        W["Public Website"]
+    subgraph CLIENT["Client Layer"]
+        PAT["Patient Portal"]
+        DOC["Doctor Workspace"]
+        REC["Reception Portal"]
+        ADM["Admin and Organization Portal"]
+        PUB["Public Website"]
     end
 
-    subgraph SERVER["Backend — Node.js + Express"]
-        AUTH["Authentication & RBAC"]
-        APPT["Appointments & Availability"]
-        PAT["Patient, Records & Consent"]
-        CLIN["Clinical & Doctor APIs"]
-        OPS["Reception & Admin APIs"]
-        AI["AI Assistance APIs"]
+    subgraph FRONTEND["Frontend Application"]
+        REACT["React 18 + Vite"]
+        UI["Tailwind CSS, Radix UI, Framer Motion"]
+        ROUTER["Routing, Role-aware Views, API Client"]
+    end
+
+    subgraph API["Backend Application - Node.js + Express"]
+        MW["Middleware Layer: Authentication, RBAC, Validation, Rate Limits, Security Headers"]
+        AUTH["Auth and Session APIs"]
+        APPT["Appointments and Availability"]
+        PATAPI["Patient, Records and Consent"]
+        DOCAPI["Doctor and Clinical Workspace"]
+        OPS["Reception, Admin and Organizations"]
+        AIAPI["AI and Clinical Assistance APIs"]
+        CONT["Continuity, Monitoring and Reviews"]
+    end
+
+    subgraph SERVICES["Supporting Services"]
+        JOBS["Background Jobs and Schedulers"]
+        SOCKET["Socket.IO Events"]
+        MAIL["Email Notifications"]
+        CAL["Google Calendar Integration"]
+        AI["Gemini AI Services with safety controls"]
+        STORAGE["Private Document Storage and signed access"]
     end
 
     DB[("MongoDB + Mongoose")]
 
-    subgraph EXT["Supporting Services"]
-        RT["Socket.IO"]
-        MSG["Email & Notifications"]
-        CAL["Google Calendar"]
-        GEN["Gemini AI"]
-        FILES["Private Document Storage"]
-    end
+    PAT --> REACT
+    DOC --> REACT
+    REC --> REACT
+    ADM --> REACT
+    PUB --> REACT
+    REACT --> UI
+    REACT --> ROUTER
+    ROUTER -->|"HTTPS, JSON, HTTP-only cookies"| MW
 
-    P & D & R & A & W --> AUTH
-    AUTH --> APPT & PAT & CLIN & OPS & AI
-    APPT & PAT & CLIN & OPS & AI --> DB
-    OPS --> RT
-    APPT --> MSG
+    MW --> AUTH
+    MW --> APPT
+    MW --> PATAPI
+    MW --> DOCAPI
+    MW --> OPS
+    MW --> AIAPI
+    MW --> CONT
+
+    AUTH --> DB
+    APPT --> DB
+    PATAPI --> DB
+    DOCAPI --> DB
+    OPS --> DB
+    CONT --> DB
+    AIAPI --> DB
+
     APPT --> CAL
-    AI --> GEN
-    PAT --> FILES
+    APPT --> MAIL
+    OPS --> SOCKET
+    JOBS --> DB
+    JOBS --> MAIL
+    JOBS --> SOCKET
+    AIAPI --> AI
+    PATAPI --> STORAGE
+```
+
+### Backend Request Lifecycle
+
+```mermaid
+flowchart TD
+    A["Browser or Frontend Request"] --> B["Express Router"]
+    B --> C["Security and Request Middleware"]
+    C --> D["Session Authentication"]
+    D --> E["Role and Resource Authorization"]
+    E --> F["Request Schema Validation"]
+    F --> G["Controller"]
+    G --> H["Domain Service and Business Rules"]
+    H --> I[("MongoDB via Mongoose")]
+    H --> J["External Integration when required"]
+    I --> K["Sanitized API Response"]
+    J --> K
+    K --> L["Frontend State and UI"]
+    C -.->|"Rejected request"| X["Centralized Error Response"]
+    D -.->|"Unauthenticated"| X
+    E -.->|"Forbidden"| X
+    F -.->|"Invalid input"| X
+```
+
+### Data and Access Model
+
+```mermaid
+flowchart LR
+    USER["User Identity"] --> ROLE["Role and Session"]
+    ROLE --> PATIENT["Patient Resources"]
+    ROLE --> DOCTOR["Doctor Resources"]
+    ROLE --> STAFF["Receptionist Resources"]
+    ROLE --> ADMIN["Organization Admin Resources"]
+
+    PATIENT --> RECORD["Health Records"]
+    PATIENT --> CONSENT["Consent Grants"]
+    PATIENT --> FAMILY["Family and Caregiver Grants"]
+    PATIENT --> MEDS["Medication and Dose Events"]
+    PATIENT --> CARE["Care Plans and Monitoring"]
+
+    DOCTOR --> CHART["Patient Chart Access"]
+    DOCTOR --> NOTES["Clinical Notes"]
+    DOCTOR --> RX["Prescriptions"]
+    DOCTOR --> REF["Referrals"]
+
+    STAFF --> QUEUE["Clinic Queue and Check-in"]
+    ADMIN --> TENANT["Organization and Clinic Scope"]
+
+    CONSENT -.->|"scope, status, expiry"| RECORD
+    FAMILY -.->|"delegated scope and revocation"| PATIENT
+    TENANT -.->|"tenant boundary"| STAFF
+    TENANT -.->|"tenant boundary"| ADMIN
+    CHART -.->|"read audit"| AUDIT[("Append-only Audit Log")]
+    NOTES -.->|"finalize and amend audit"| AUDIT
 ```
 
 ---
