@@ -21,6 +21,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Avatar, AvatarFallback } from '../../components/ui/Avatar';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
 import { PageTransition } from '../../components/ui/PageTransition';
 
@@ -106,6 +107,10 @@ export default function DoctorAppointmentsPage() {
       <PageHeader
         title="Patient Consultations & Visits"
         description="Review scheduled appointments, inspect pre-visit symptoms, and access clinical charting records."
+        breadcrumbs={[
+          { label: 'Doctor Dashboard', to: '/doctor/dashboard' },
+          { label: 'Consultations' },
+        ]}
         badge={<Badge variant="primary">{appointments.length} Consultations</Badge>}
       />
 
@@ -163,9 +168,11 @@ export default function DoctorAppointmentsPage() {
       ) : error ? (
         <ErrorState title="Error Loading Appointments" description={error} onRetry={loadAppointments} />
       ) : appointments.length === 0 ? (
-        <Card className="p-12 text-center text-xs text-slate-500">
-          No appointments found matching your selected filters.
-        </Card>
+        <EmptyState
+          useIllustration
+          title="No consultations found"
+          description="No patient appointments matched your selected date or status filter."
+        />
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
           {appointments.map((appt) => (

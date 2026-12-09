@@ -121,12 +121,15 @@ export function LabReportUploader() {
           className="space-y-4 mt-auto bg-slate-50 p-4 rounded-xl border border-slate-200"
         >
           {result.abnormalities ? (
-             <div className="flex items-center gap-2 text-rose-600 bg-rose-50 p-2 rounded text-sm font-bold">
-               <AlertCircle className="h-4 w-4" /> Abnormalities Detected
-             </div>
+            <div className="flex items-center gap-2 text-rose-700 bg-rose-50 p-2 rounded text-sm font-bold">
+              <AlertCircle className="h-4 w-4" /> Flagged Values Detected (Manual Clinician Review Required)
+            </div>
           ) : (
-            <div className="flex items-center gap-2 text-emerald-600 bg-emerald-50 p-2 rounded text-sm font-bold">
-              <CheckCircle2 className="h-4 w-4" /> All Normal
+            <div className="flex items-center gap-2 text-slate-700 bg-slate-100 p-2 rounded text-sm font-semibold">
+              <AlertCircle className="h-4 w-4 text-teal-700" />
+              {result.manualReviewRequired
+                ? 'Unable to extract reliably; manual review required'
+                : 'Informational Summary — Review Results With Your Clinician'}
             </div>
           )}
 

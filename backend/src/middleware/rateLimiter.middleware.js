@@ -1,9 +1,6 @@
 const rateLimit = require('express-rate-limit');
 
-const isTest =
-  process.env.NODE_ENV === 'test' ||
-  !process.env.NODE_ENV ||
-  process.env.NODE_ENV === 'development';
+const isTest = process.env.NODE_ENV === 'test';
 
 /**
  * Strict Rate Limiter for Authentication Endpoints (Brute-force protection)

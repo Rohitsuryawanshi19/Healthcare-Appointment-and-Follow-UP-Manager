@@ -25,6 +25,70 @@ export const doctorService = {
     return res.data;
   },
 
+  // Update clinical check-in / waiting queue status
+  async updateQueueStatus(id, queueStatus) {
+    const res = await api.patch(`/doctor/appointments/${id}/queue-status`, { queueStatus });
+    return res.data;
+  },
+
+  // Doctor-only Patient Clinical Chart
+  async getPatientClinicalChart(patientId) {
+    const res = await api.get(`/doctor/patients/${patientId}/chart`);
+    return res.data;
+  },
+
+  // Autosave / Save Draft Clinical Note
+  async autosaveClinicalNoteDraft(id, payload) {
+    const res = await api.put(`/doctor/appointments/${id}/clinical-note/draft`, payload);
+    return res.data;
+  },
+
+  // Explicitly finalize clinical note
+  async finalizeClinicalNote(id, payload = {}) {
+    const res = await api.post(`/doctor/appointments/${id}/clinical-note/finalize`, payload);
+    return res.data;
+  },
+
+  // Add post-finalization amendment
+  async amendClinicalNote(id, payload) {
+    const res = await api.post(`/doctor/appointments/${id}/clinical-note/amend`, payload);
+    return res.data;
+  },
+
+  // Approve prescription & fetch verification QR
+  async approvePrescription(prescriptionId) {
+    const res = await api.post(`/doctor/prescriptions/${prescriptionId}/approve`);
+    return res.data;
+  },
+
+  // Download approved prescription PDF URL / blob
+  async downloadPrescriptionPdf(prescriptionId) {
+    const res = await api.get(`/doctor/prescriptions/${prescriptionId}/pdf`, { responseType: 'blob' });
+    return res.data;
+  },
+
+  // Public non-PHI verification check
+  async verifyPrescriptionCode(code) {
+    const res = await api.get(`/verify/prescription/${encodeURIComponent(code)}`);
+    return res.data;
+  },
+
+  // Referrals management
+  async listReferrals(params = {}) {
+    const res = await api.get('/doctor/referrals', { params });
+    return res.data;
+  },
+
+  async createReferral(payload) {
+    const res = await api.post('/doctor/referrals', payload);
+    return res.data;
+  },
+
+  async updateReferral(id, payload) {
+    const res = await api.patch(`/doctor/referrals/${id}`, payload);
+    return res.data;
+  },
+
   // Save clinical notes
   async saveDoctorNotes(id, doctorNotes) {
     const res = await api.put(`/doctor/appointments/${id}/notes`, { doctorNotes });
@@ -76,6 +140,11 @@ export const doctorService = {
   // Cancel scheduled leave
   async deleteLeave(id) {
     const res = await api.delete(`/doctor/leaves/${id}`);
+    return res.data;
+  },
+
+  async generateAiClinicalDraft(payload) {
+    const res = await api.post('/ai/clinical-doc-draft', payload);
     return res.data;
   },
 };

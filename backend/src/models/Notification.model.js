@@ -30,6 +30,12 @@ const notificationSchema = new mongoose.Schema(
           'appointment_reminder',
           'leave_alert',
           'medication_reminder',
+          'follow_up',
+          'prescription_ready',
+          'care_plan_reminder',
+          'care_gap_alert',
+          'recovery_escalation',
+          'referral_update',
           'system',
         ],
         message: '{VALUE} is not a valid notification type',
@@ -77,6 +83,11 @@ const notificationSchema = new mongoose.Schema(
       default: 0,
       min: [0, 'Retry count cannot be negative'],
     },
+    idempotencyKey: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     metadata: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
@@ -105,5 +116,13 @@ notificationSchema.index(
 notificationSchema.index({ status: 1, scheduledFor: 1, retryCount: 1 });
 notificationSchema.index({ type: 1, status: 1, scheduledFor: 1 });
 notificationSchema.index({ userId: 1, createdAt: -1 });
+notificationSchema.index(
+  { userId: 1, idempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $type: 'string', $gt: '' } },
+    name: 'unique_notification_idempotency_key',
+  }
+);
 
 module.exports = mongoose.model('Notification', notificationSchema);

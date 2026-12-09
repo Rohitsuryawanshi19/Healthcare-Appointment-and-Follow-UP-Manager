@@ -1,7 +1,10 @@
-const { User, Doctor, Appointment, DoctorLeave, Notification } = require('../models');
+const crypto = require('crypto');
+const { User, Doctor, Appointment, DoctorLeave, Notification, AuditLog, Clinic, ClinicMembership, ClinicInvitation } = require('../models');
+const { hashToken } = require('../config/authConfig');
 const { sendDoctorLeaveNotification, sendCancellationEmail } = require('../services/emailService');
 const { deleteCalendarEvent } = require('../services/calendarService');
 const { invalidateCachePattern } = require('../services/cacheService');
+const { recordAuditEvent, extractAuditContext } = require('../services/auditService');
 
 // @desc    Get Admin Dashboard KPI Statistics
 // @route   GET /api/admin/stats
@@ -181,6 +184,19 @@ exports.createDoctor = async (req, res, next) => {
     const populatedDoctor = await Doctor.findById(doctor._id).populate('userId', 'name email phone role');
     await invalidateCachePattern('cache:doctors:*');
 
+    await recordAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: 'ADMIN_DOCTOR_CREATED',
+      resourceType: 'Doctor',
+      resourceId: doctor._id,
+      ...extractAuditContext(req),
+      after: {
+        specialization: doctor.specialization,
+        verificationStatus: doctor.verificationStatus,
+      },
+    });
+
     res.status(201).json({
       success: true,
       message: 'Doctor profile created successfully.',
@@ -271,6 +287,16 @@ exports.updateDoctor = async (req, res, next) => {
     const updatedDoctor = await Doctor.findById(doctor._id).populate('userId', 'name email phone role');
     await invalidateCachePattern('cache:doctors:*');
 
+    await recordAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: 'ADMIN_DOCTOR_UPDATED',
+      resourceType: 'Doctor',
+      resourceId: doctor._id,
+      ...extractAuditContext(req),
+      metadata: { updatedFields: Object.keys(req.body || {}) },
+    });
+
     res.status(200).json({
       success: true,
       message: 'Doctor updated successfully',
@@ -302,6 +328,7 @@ exports.updateDoctorVerification = async (req, res, next) => {
       });
     }
 
+    const prevStatus = doctor.verificationStatus;
     doctor.verificationStatus = status;
     doctor.verifiedAt = status === 'verified' ? new Date() : null;
     doctor.verificationSource = `Admin verification by ${req.user.name}`;
@@ -309,6 +336,17 @@ exports.updateDoctorVerification = async (req, res, next) => {
 
     const updatedDoctor = await Doctor.findById(doctor._id).populate('userId', 'name email phone role');
     await invalidateCachePattern('cache:doctors:*');
+
+    await recordAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: 'DOCTOR_VERIFICATION_UPDATED',
+      resourceType: 'Doctor',
+      resourceId: doctor._id,
+      ...extractAuditContext(req),
+      before: { verificationStatus: prevStatus },
+      after: { verificationStatus: status, verificationSource: doctor.verificationSource },
+    });
 
     res.status(200).json({
       success: true,
@@ -550,6 +588,20 @@ exports.addDoctorLeave = async (req, res, next) => {
 
     await invalidateCachePattern('cache:doctors:*');
 
+    await recordAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: 'ADMIN_DOCTOR_LEAVE_ADDED',
+      resourceType: 'DoctorLeave',
+      resourceId: leave._id,
+      ...extractAuditContext(req),
+      metadata: {
+        doctorId: String(doctor._id),
+        date,
+        affectedAppointments: affectedAppointments.length,
+      },
+    });
+
     res.status(201).json({
       success: true,
       message: `Doctor marked unavailable on ${date}. ${affectedAppointments.length} existing appointments cancelled and notified.`,
@@ -578,11 +630,227 @@ exports.removeDoctorLeave = async (req, res, next) => {
 
     await invalidateCachePattern('cache:doctors:*');
 
+    await recordAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: 'ADMIN_DOCTOR_LEAVE_REMOVED',
+      resourceType: 'DoctorLeave',
+      resourceId: leave._id,
+      ...extractAuditContext(req),
+      metadata: { doctorId: String(id), date: leave.date },
+    });
+
     res.status(200).json({
       success: true,
       message: `Leave on ${leave.date} removed. Consultation slots are now open according to working hours.`,
       data: leave,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Read-only paginated Audit Logs (append-only; edits/deletes disallowed)
+// @route   GET /api/admin/audit-logs
+// @access  Private (Admin only)
+exports.getAuditLogs = async (req, res, next) => {
+  try {
+    const { action, resourceType, subjectPatientId, actorId } = req.query;
+    const query = {};
+    if (action) query.action = action;
+    if (resourceType) query.resourceType = resourceType;
+    if (subjectPatientId) query.subjectPatientId = subjectPatientId;
+    if (actorId) query.actorId = actorId;
+
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 50));
+    const skip = (page - 1) * limit;
+
+    const [total, logs] = await Promise.all([
+      AuditLog.countDocuments(query),
+      AuditLog.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      count: logs.length,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit) || 1,
+      data: logs,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    List clinics
+// @route   GET /api/admin/clinics
+// @access  Private (Admin only)
+exports.getClinics = async (req, res, next) => {
+  try {
+    const clinics = await Clinic.find().sort({ createdAt: -1 });
+    res.status(200).json({ success: true, data: clinics });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Create a clinic organization tenant
+// @route   POST /api/admin/clinics
+// @access  Private (Admin only)
+exports.createClinic = async (req, res, next) => {
+  try {
+    const { name, slug, timezone, address, phone } = req.body;
+    const normalizedSlug =
+      slug ||
+      `${String(name)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '')}-${crypto.randomBytes(2).toString('hex')}`;
+
+    const clinic = await Clinic.create({
+      name,
+      slug: normalizedSlug,
+      timezone: timezone || 'Asia/Kolkata',
+      address: address || '',
+      phone: phone || '',
+      createdByUserId: req.user._id,
+    });
+
+    await ClinicMembership.create({
+      clinicId: clinic._id,
+      userId: req.user._id,
+      role: 'clinic_admin',
+      status: 'active',
+      invitedByUserId: req.user._id,
+    });
+
+    await recordAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: 'CLINIC_CREATED',
+      resourceType: 'Clinic',
+      resourceId: clinic._id,
+      ...extractAuditContext(req),
+      metadata: { slug: clinic.slug },
+    });
+
+    res.status(201).json({ success: true, data: clinic });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Assign existing user/doctor to a clinic scope
+// @route   POST /api/admin/clinics/:clinicId/members
+// @access  Private (Admin only)
+exports.assignClinicMember = async (req, res, next) => {
+  try {
+    const { userId, role } = req.body;
+    const clinic = await Clinic.findById(req.params.clinicId);
+    if (!clinic) return res.status(404).json({ success: false, message: 'Clinic not found.' });
+
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+
+    const membership = await ClinicMembership.findOneAndUpdate(
+      { clinicId: clinic._id, userId: user._id },
+      { $set: { role: role || 'doctor', status: 'active', invitedByUserId: req.user._id } },
+      { new: true, upsert: true }
+    );
+
+    if (role === 'doctor') {
+      await Doctor.updateOne({ userId: user._id }, { $set: { clinicId: clinic._id } });
+    }
+
+    await recordAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: 'CLINIC_MEMBER_ASSIGNED',
+      resourceType: 'ClinicMembership',
+      resourceId: membership._id,
+      ...extractAuditContext(req),
+      metadata: { clinicId: String(clinic._id), targetUserId: String(user._id), role },
+    });
+
+    res.status(200).json({ success: true, data: membership });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Issue secure admin invitation for receptionist/doctor/clinic_admin onboarding
+// @route   POST /api/admin/clinics/:clinicId/invitations
+// @access  Private (Admin only)
+exports.createClinicInvitation = async (req, res, next) => {
+  try {
+    const clinic = await Clinic.findById(req.params.clinicId);
+    if (!clinic) {
+      return res.status(404).json({ success: false, message: 'Clinic not found.' });
+    }
+
+    const email = req.body.email.toLowerCase().trim();
+    const role = req.body.role || 'receptionist';
+    const rawToken = crypto.randomBytes(24).toString('hex');
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + (req.body.expiresInHours || 48) * 60 * 60 * 1000);
+
+    // Revoke earlier pending invitations for same email+clinic
+    await ClinicInvitation.updateMany(
+      { clinicId: clinic._id, email, status: 'pending' },
+      { $set: { status: 'revoked' } }
+    );
+
+    const invitation = await ClinicInvitation.create({
+      clinicId: clinic._id,
+      email,
+      role,
+      tokenHash,
+      expiresAt,
+      invitedByUserId: req.user._id,
+    });
+
+    await recordAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: 'CLINIC_INVITATION_CREATED',
+      resourceType: 'ClinicInvitation',
+      resourceId: invitation._id,
+      ...extractAuditContext(req),
+      metadata: { clinicId: String(clinic._id), role },
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Secure single-use invitation created.',
+      data: {
+        invitation: {
+          _id: invitation._id,
+          clinicId: invitation.clinicId,
+          email: invitation.email,
+          role: invitation.role,
+          status: invitation.status,
+          expiresAt: invitation.expiresAt,
+        },
+        inviteToken: rawToken,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    List clinic invitations for admin review
+// @route   GET /api/admin/clinics/:clinicId/invitations
+// @access  Private (Admin only)
+exports.listClinicInvitations = async (req, res, next) => {
+  try {
+    const invitations = await ClinicInvitation.find({ clinicId: req.params.clinicId })
+      .select('-tokenHash')
+      .sort({ createdAt: -1 })
+      .limit(50);
+    res.status(200).json({ success: true, data: invitations });
   } catch (error) {
     next(error);
   }

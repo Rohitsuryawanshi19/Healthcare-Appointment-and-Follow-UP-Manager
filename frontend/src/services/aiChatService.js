@@ -1,3 +1,5 @@
+import { getCsrfToken } from './api';
+
 /**
  * CareFlow AI Symptom Chat Streaming Service (SSE / Fetch ReadableStream)
  */
@@ -16,10 +18,12 @@ export const aiChatService = {
     const endpoint = `${baseUrl.replace(/\/$/, '')}/ai/chat`;
 
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
         },
         credentials: 'include', // Inherits JWT httpOnly cookie
         body: JSON.stringify({
@@ -62,12 +66,15 @@ export const aiChatService = {
             const jsonStr = trimmed.replace(/^data:\s*/, '');
             try {
               const data = JSON.parse(jsonStr);
-              if (data.text) {
+              if (data.emergencyEscalation) {
+                accumulatedText = data.text || accumulatedText;
+                if (onChunk) onChunk(data.text, accumulatedText, data);
+              } else if (data.text) {
                 accumulatedText += data.text;
-                if (onChunk) onChunk(data.text, accumulatedText);
+                if (onChunk) onChunk(data.text, accumulatedText, data);
               }
               if (data.done) {
-                if (onComplete) onComplete(accumulatedText);
+                if (onComplete) onComplete(accumulatedText, data);
                 return accumulatedText;
               }
             } catch {

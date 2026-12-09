@@ -17,6 +17,10 @@ const envSchema = z.object({
   LLM_MODEL: z.string().default('gemini-flash-latest'),
   COOKIE_SAME_SITE: z.enum(['lax', 'none', 'strict']).optional(),
   COOKIE_SECURE: z.union([z.enum(['true', 'false']), z.boolean().transform((b) => String(b))]).optional(),
+  STORAGE_PROVIDER: z.enum(['local', 's3']).optional(),
+  STORAGE_BUCKET: z.string().optional(),
+  SIGNED_URL_TTL_SECONDS: z.string().optional(),
+  MAX_MEDICAL_FILE_BYTES: z.string().optional(),
 });
 
 function validateEnv() {
@@ -54,12 +58,29 @@ function validateEnv() {
     const insecurePlaceholders = [
       'super_secret_jwt_key_careflow_min_32_chars_long',
       'your_super_secret_jwt_signing_key_min_32_chars_long',
+      'production_super_secret_jwt_key_careflow_32_chars',
+      'production_super_secret_jwt_refresh_key_32_chars',
+      'production_super_secure_jwt_signing_key_min_32_chars_careflow',
+      'production_super_secure_jwt_refresh_key_min_32_chars_careflow',
       'changeme',
       'secret',
     ];
 
     if (insecurePlaceholders.includes(process.env.JWT_SECRET)) {
       console.error('❌ FATAL: Insecure placeholder JWT_SECRET detected in production! Set a custom 32+ character key.');
+      process.exit(1);
+    }
+
+    if (!process.env.JWT_REFRESH_SECRET || process.env.JWT_REFRESH_SECRET.length < 32) {
+      console.error('❌ FATAL: JWT_REFRESH_SECRET (min 32 chars) is required in production.');
+      process.exit(1);
+    }
+
+    if (
+      insecurePlaceholders.includes(process.env.JWT_REFRESH_SECRET) ||
+      process.env.JWT_REFRESH_SECRET === process.env.JWT_SECRET
+    ) {
+      console.error('❌ FATAL: JWT_REFRESH_SECRET must be unique and not a placeholder secret.');
       process.exit(1);
     }
 

@@ -1,53 +1,72 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { PageTransition } from '../components/ui/PageTransition';
 import { LandingNavbar } from '../components/landing/LandingNavbar';
 import { HeroSection } from '../components/landing/HeroSection';
+import { SpecialtyDiscoverySection } from '../components/landing/SpecialtyDiscoverySection';
 import { SearchDoctorSection } from '../components/landing/SearchDoctorSection';
 import { HowItWorksSection } from '../components/landing/HowItWorksSection';
-import { FeaturesSection } from '../components/landing/FeaturesSection';
 import { PatientDoctorBenefitsSection } from '../components/landing/PatientDoctorBenefitsSection';
-import { AiAssistanceSection } from '../components/landing/AiAssistanceSection';
-import { CalendarSyncSection } from '../components/landing/CalendarSyncSection';
+import { HealthVaultSection } from '../components/landing/HealthVaultSection';
+import { FamilyCareSection } from '../components/landing/FamilyCareSection';
 import { TrustSection } from '../components/landing/TrustSection';
+import { FaqSection } from '../components/landing/FaqSection';
 import { CtaSection } from '../components/landing/CtaSection';
 import { LandingFooter } from '../components/landing/LandingFooter';
 
 export default function LandingPage() {
+  const [selectedSpecialty, setSelectedSpecialty] = useState('All Specialties');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const handleHeroSearch = (query) => {
+    setSearchQuery(query);
+  };
+
   return (
-    <PageTransition className="min-h-screen flex flex-col bg-slate-50">
-      {/* 1. Navbar */}
+    <PageTransition className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      {/* 1. Responsive Navbar */}
       <LandingNavbar />
 
       <main className="flex-1">
-        {/* 2. Hero Section */}
-        <HeroSection />
+        {/* 2. Hero with value proposition and appointment search CTA */}
+        <HeroSection onQuickSearch={handleHeroSearch} />
 
-        {/* 3. Search/Find-a-Doctor CTA */}
-        <SearchDoctorSection />
+        {/* 3. Specialty Discovery */}
+        <SpecialtyDiscoverySection
+          selectedSpecialty={selectedSpecialty}
+          onSelectSpecialty={setSelectedSpecialty}
+        />
 
-        {/* 4. How CareFlow Works */}
+        {/* 4. Verified Doctor Discovery (backend-driven) */}
+        <SearchDoctorSection
+          selectedSpecialty={selectedSpecialty}
+          onSpecialtyChange={setSelectedSpecialty}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+        />
+
+        {/* 5. How CareFlow Works */}
         <HowItWorksSection />
 
-        {/* 5. Key Features */}
-        <FeaturesSection />
-
-        {/* 6 & 7. Patient Benefits & Doctor Benefits */}
+        {/* 6 & 7. Patient & Doctor/Clinic Benefits */}
         <PatientDoctorBenefitsSection />
 
-        {/* 8. AI Clinical Assistance */}
-        <AiAssistanceSection />
+        {/* 8. Health Vault & Continuity of Care */}
+        <HealthVaultSection />
 
-        {/* 9. Appointment & Calendar Sync */}
-        <CalendarSyncSection />
+        {/* 9. Family & Dependent Care Continuity */}
+        <FamilyCareSection />
 
-        {/* 10. Trust & Verification */}
+        {/* 10. Privacy & Consent (verified implementation controls only) */}
         <TrustSection />
 
-        {/* 11. Final Call-to-Action */}
+        {/* 11. FAQ */}
+        <FaqSection />
+
+        {/* Conversion CTA Band */}
         <CtaSection />
       </main>
 
-      {/* 12. Footer */}
+      {/* 12. Footer with support, privacy, terms and contact */}
       <LandingFooter />
     </PageTransition>
   );

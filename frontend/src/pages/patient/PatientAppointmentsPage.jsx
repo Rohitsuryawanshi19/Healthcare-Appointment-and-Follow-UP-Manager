@@ -10,6 +10,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Avatar, AvatarFallback } from '../../components/ui/Avatar';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { PageTransition } from '../../components/ui/PageTransition';
 
 export default function PatientAppointmentsPage() {
@@ -49,6 +50,10 @@ export default function PatientAppointmentsPage() {
       <PageHeader
         title="My Appointments & Consultations"
         description="View upcoming bookings, track slot reservations, and review past physician summaries."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/patient/dashboard' },
+          { label: 'Appointments' },
+        ]}
         badge={<Badge variant="primary">{appointments.length} Consultations</Badge>}
         actions={
           <Link to="/patient/doctors">
@@ -99,14 +104,13 @@ export default function PatientAppointmentsPage() {
       ) : error ? (
         <ErrorState title="Error Loading Appointments" description={error} onRetry={loadAppointments} />
       ) : appointments.length === 0 ? (
-        <Card className="p-12 text-center text-xs text-slate-500 space-y-3">
-          <p>No appointments found for the selected filter.</p>
-          <Link to="/patient/doctors">
-            <Button variant="primary" size="sm">
-              Explore Available Specialists
-            </Button>
-          </Link>
-        </Card>
+        <EmptyState
+          useIllustration
+          title="No appointments found"
+          description="No consultations matched the selected filter."
+          actionLabel="Explore Available Specialists"
+          onAction={() => navigate('/patient/doctors')}
+        />
       ) : (
         <div className="space-y-3">
           {appointments.map((appt) => (

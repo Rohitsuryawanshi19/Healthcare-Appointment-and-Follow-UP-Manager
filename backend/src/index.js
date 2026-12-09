@@ -7,12 +7,25 @@ const mongoose = require('mongoose');
 const Sentry = require('@sentry/node');
 require('dotenv').config();
 
-// 0. Sentry Initialization (gated behind SENTRY_DSN)
+// 0. Sentry Initialization (gated behind SENTRY_DSN) with strict PII/header scrubbing
 if (process.env.SENTRY_DSN) {
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
     environment: process.env.NODE_ENV || 'development',
     tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.2 : 1.0,
+    sendDefaultPii: false,
+    beforeSend(event) {
+      if (event.request) {
+        delete event.request.cookies;
+        delete event.request.data;
+        if (event.request.headers) {
+          delete event.request.headers.cookie;
+          delete event.request.headers.authorization;
+          delete event.request.headers['x-csrf-token'];
+        }
+      }
+      return event;
+    },
   });
 }
 
@@ -27,6 +40,7 @@ const { startMedicationReminderJob } = require('./jobs/medicationReminderJob');
 const { startFollowUpPingJob } = require('./jobs/followUpPingJob');
 const { correlationIdMiddleware } = require('./middleware/correlationId.middleware');
 const { generalApiLimiter } = require('./middleware/rateLimiter.middleware');
+const { createCsrfMiddleware } = require('./middleware/csrf.middleware');
 
 const authRoutes = require('./routes/auth.routes');
 const adminRoutes = require('./routes/admin.routes');
@@ -36,8 +50,18 @@ const availabilityRoutes = require('./routes/availability.routes');
 const appointmentRoutes = require('./routes/appointment.routes');
 const aiRoutes = require('./routes/ai.routes');
 const calendarRoutes = require('./routes/calendar.routes');
+const consentRoutes = require('./routes/consent.routes');
+const medicalRecordRoutes = require('./routes/medicalRecord.routes');
+const familyRoutes = require('./routes/family.routes');
+const monitoringRoutes = require('./routes/monitoring.routes');
+const receptionRoutes = require('./routes/reception.routes');
+const continuityRoutes = require('./routes/continuity.routes');
+const clinicOrgRoutes = require('./routes/clinicOrg.routes');
+const reviewRoutes = require('./routes/review.routes');
+const doctorController = require('./controllers/doctor.controller');
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 // Initialize real-time Socket.IO service
@@ -131,17 +155,17 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'X-Correlation-ID'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'X-Correlation-ID', 'X-CSRF-Token', 'Idempotency-Key'],
   })
 );
 
 // 6. Rate Limiting for General API Surface
 app.use('/api', generalApiLimiter);
 
-// 7. Body Parsers with Memory Limits & Cookie Parser
+// 7. Body Parsers with Memory Limits, Cookie Parser & CSRF Protection
 app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
+app.use('/api', createCsrfMiddleware(allowedOrigins));
 
 // 8. Mount API Routes
 app.use('/api/auth', authRoutes);
@@ -152,6 +176,15 @@ app.use('/api/doctors', availabilityRoutes);
 app.use('/api/appointments', appointmentRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/calendar', calendarRoutes);
+app.use('/api/consents', consentRoutes);
+app.use('/api/records', medicalRecordRoutes);
+app.use('/api/family', familyRoutes);
+app.use('/api/monitoring', monitoringRoutes);
+app.use('/api/reception', receptionRoutes);
+app.use('/api/continuity', continuityRoutes);
+app.use('/api/organizations', clinicOrgRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.get('/api/verify/prescription/:code', doctorController.verifyPrescriptionPublic);
 
 // Health Check Route (Live Database Readiness Check)
 app.get('/api/health', (req, res) => {
@@ -165,6 +198,20 @@ app.get('/api/health', (req, res) => {
       readyState: mongoose.connection.readyState,
     },
     environment: process.env.NODE_ENV || 'development',
+    correlationId: req.correlationId,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Strict Readiness Probe (returns 503 until MongoDB is ready to serve queries)
+app.get('/api/ready', (req, res) => {
+  const isDbConnected = mongoose.connection.readyState === 1;
+  res.status(isDbConnected ? 200 : 503).json({
+    ready: isDbConnected,
+    database: {
+      connected: isDbConnected,
+      readyState: mongoose.connection.readyState,
+    },
     correlationId: req.correlationId,
     timestamp: new Date().toISOString(),
   });
@@ -267,6 +314,11 @@ app.use((err, req, res, next) => {
     ...(isProd ? {} : { stack: err.stack }),
   });
 });
+
+// Apply explicit HTTP timeouts to mitigate Slowloris & hung upstream connections
+server.requestTimeout = 30000;
+server.headersTimeout = 35000;
+server.keepAliveTimeout = 65000;
 
 const PORT = process.env.PORT || 5000;
 if (process.env.NODE_ENV !== 'test') {

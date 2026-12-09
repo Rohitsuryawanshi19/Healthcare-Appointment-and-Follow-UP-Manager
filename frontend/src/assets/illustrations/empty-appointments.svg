@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" fill="none" role="img" aria-labelledby="emptyTitle">
+  <title id="emptyTitle">No scheduled medical appointments</title>
+  <rect x="36" y="28" width="168" height="128" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <path d="M36 44C36 35.1634 43.1634 28 52 28H188C196.837 28 204 35.1634 204 44V58H36V44Z" fill="#CCFBF1" stroke="#CBD5E1" stroke-width="2"/>
+  <circle cx="80" cy="24" r="6" fill="#0D9488"/>
+  <circle cx="160" cy="24" r="6" fill="#0D9488"/>
+  <rect x="56" y="76" width="52" height="10" rx="5" fill="#E2E8F0"/>
+  <rect x="56" y="96" width="84" height="8" rx="4" fill="#E2E8F0"/>
+  <rect x="56" y="114" width="68" height="8" rx="4" fill="#F1F5F9"/>
+  <circle cx="166" cy="112" r="24" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+  <path d="M166 101V123M155 112H177" stroke="#0D9488" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

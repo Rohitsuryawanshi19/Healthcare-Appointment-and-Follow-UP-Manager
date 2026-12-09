@@ -23,6 +23,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Avatar, AvatarFallback } from '../../components/ui/Avatar';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { PageTransition } from '../../components/ui/PageTransition';
 import { containerVariants, itemVariants } from '../../lib/animations';
 
@@ -48,7 +49,6 @@ export default function PatientDoctorsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSpecialty, setSelectedSpecialty] = useState(searchParams.get('specialization') || 'All');
   const [minExp, setMinExp] = useState(searchParams.get('minExp') || '0');
-  const [verifiedOnly, setVerifiedOnly] = useState(true);
 
   const loadDoctors = async () => {
     setLoading(true);
@@ -57,7 +57,6 @@ export default function PatientDoctorsPage() {
       const params = {};
       if (selectedSpecialty && selectedSpecialty !== 'All') params.specialization = selectedSpecialty;
       if (Number(minExp) > 0) params.minExperience = minExp;
-      if (verifiedOnly) params.verifiedOnly = 'true';
       if (searchQuery) params.search = searchQuery;
 
       const res = await patientService.getDoctors(params);
@@ -71,35 +70,47 @@ export default function PatientDoctorsPage() {
 
   useEffect(() => {
     loadDoctors();
-  }, [selectedSpecialty, minExp, verifiedOnly, searchQuery]);
+  }, [selectedSpecialty, minExp, searchQuery]);
 
   return (
     <PageTransition className="space-y-6 text-left max-w-6xl mx-auto">
       <PageHeader
         title="Find & Consult Medical Specialists"
-        description="Search certified physicians by clinical specialty, verified state council credentials, and practice experience."
-        badge={<Badge variant="primary">{doctors.length} Doctors Available</Badge>}
+        description="Search verified physicians by specialty, experience, and clinic timezone."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/patient/dashboard' },
+          { label: 'Find a Doctor' },
+        ]}
+        badge={<Badge variant="primary">{doctors.length} Verified Doctors</Badge>}
       />
 
       {/* Filter and Search Bar */}
-      <Card className="p-5 space-y-4">
+      <Card className="p-4 sm:p-5 space-y-4">
         <div className="grid sm:grid-cols-12 gap-3">
           <div className="sm:col-span-6 relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            <label htmlFor="patient-doctor-search" className="sr-only">
+              Search by doctor name, specialty, or qualification
+            </label>
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
             <input
+              id="patient-doctor-search"
               type="text"
               placeholder="Search by doctor name, specialty, or condition..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-teal-600 focus:bg-white"
+              className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-teal-700 focus:bg-white"
             />
           </div>
 
           <div className="sm:col-span-3">
+            <label htmlFor="patient-specialty-select" className="sr-only">
+              Filter by specialty
+            </label>
             <select
+              id="patient-specialty-select"
               value={selectedSpecialty}
               onChange={(e) => setSelectedSpecialty(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:outline-none focus:border-teal-600 focus:bg-white cursor-pointer"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:outline-none focus:border-teal-700 focus:bg-white cursor-pointer"
             >
               {specializationsList.map((s) => (
                 <option key={s} value={s}>
@@ -110,10 +121,14 @@ export default function PatientDoctorsPage() {
           </div>
 
           <div className="sm:col-span-3">
+            <label htmlFor="patient-exp-select" className="sr-only">
+              Minimum years of experience
+            </label>
             <select
+              id="patient-exp-select"
               value={minExp}
               onChange={(e) => setMinExp(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:outline-none focus:border-teal-600 focus:bg-white cursor-pointer"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:outline-none focus:border-teal-700 focus:bg-white cursor-pointer"
             >
               <option value="0">Any Experience</option>
               <option value="5">5+ Years Exp</option>
@@ -123,30 +138,26 @@ export default function PatientDoctorsPage() {
           </div>
         </div>
 
-        {/* Verification Filter Pill */}
-        <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs text-slate-500">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={verifiedOnly}
-              onChange={(e) => setVerifiedOnly(e.target.checked)}
-              className="h-4 w-4 rounded text-teal-600 focus:ring-teal-500 cursor-pointer"
-            />
-            <span className="font-semibold text-slate-700">Verified Medical Specialists Only</span>
-          </label>
-          <span className="text-slate-400 text-[11px]">Guaranteed State Council Audited</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-600">
+          <span className="font-medium text-slate-700 flex items-center gap-1.5">
+            <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
+            Directory enforces admin-verified profiles server-side
+          </span>
+          <span className="text-slate-500 text-[11px]">Live slot availability checked on selection</span>
         </div>
       </Card>
 
       {/* Main Doctor Grid */}
       {loading ? (
-        <LoadingState label="Searching verified clinical network..." />
+        <LoadingState label="Loading verified clinical directory..." />
       ) : error ? (
         <ErrorState title="Doctor Directory Unavailable" description={error} onRetry={loadDoctors} />
       ) : doctors.length === 0 ? (
-        <Card className="p-12 text-center text-xs text-slate-500">
-          No medical specialists found matching your search criteria. Try broadening your filters.
-        </Card>
+        <EmptyState
+          useIllustration
+          title="No verified doctors match your filter"
+          description="Try broadening your search terms or clearing the specialty filter."
+        />
       ) : (
         <motion.div
           variants={containerVariants}
@@ -198,10 +209,15 @@ export default function PatientDoctorsPage() {
                     </div>
                   </div>
 
-                  {/* Available Slot Indicator */}
-                  <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-medium">
-                    <Clock className="h-3.5 w-3.5 shrink-0" />
-                    <span>Next available slots open today</span>
+                  {/* Available Slot Indicator & Demo Tag */}
+                  {doc.demoData && (
+                    <Badge variant="warning" size="sm">
+                      Demo Profile
+                    </Badge>
+                  )}
+                  <div className="flex items-center gap-1.5 text-xs text-teal-800 font-medium">
+                    <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>View profile or book live open slots</span>
                   </div>
                 </div>
 

@@ -19,99 +19,34 @@ function getGenAIClient() {
   return new GoogleGenAI({ apiKey });
 }
 
-/**
- * Safety settings tailored for healthcare communications:
- * Blocks harmful abuse while allowing clinical and symptom discussions without false triggers.
- */
 const medicalSafetySettings = [
-  {
-    category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-    threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-  },
-  {
-    category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-    threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-  },
-  {
-    category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-    threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-  },
-  {
-    category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-    threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-  },
+  { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+  { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+  { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+  { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
 ];
 
-/**
- * Structured response schema for Pre-Visit Triage Summary
- */
 const preVisitResponseSchema = {
   type: Type.OBJECT,
   properties: {
-    urgency: {
-      type: Type.STRING,
-      enum: ['Low', 'Medium', 'High'],
-      description: 'Clinical urgency level for consultation priority',
-    },
-    chiefComplaint: {
-      type: Type.STRING,
-      description: 'Concise summary of main medical symptoms and chief complaint',
-    },
-    suggestedQuestions: {
-      type: Type.ARRAY,
-      items: {
-        type: Type.STRING,
-      },
-      description: 'Three structured diagnostic questions for the physician',
-    },
-    recommendedSpecialty: {
-      type: Type.STRING,
-      description: 'The most appropriate medical specialty for these symptoms (e.g., Cardiology, Dermatology, General Medicine)',
-    },
-    disclaimer: {
-      type: Type.STRING,
-      description: 'Mandatory clinical disclaimer',
-    },
+    urgency: { type: Type.STRING, enum: ['Low', 'Medium', 'High'] },
+    chiefComplaint: { type: Type.STRING },
+    suggestedQuestions: { type: Type.ARRAY, items: { type: Type.STRING } },
+    recommendedSpecialty: { type: Type.STRING },
+    disclaimer: { type: Type.STRING },
   },
   required: ['urgency', 'chiefComplaint', 'suggestedQuestions', 'recommendedSpecialty', 'disclaimer'],
 };
 
-/**
- * Structured response schema for Post-Visit Care Summary
- */
 const postVisitResponseSchema = {
   type: Type.OBJECT,
   properties: {
-    whatWasDiscussed: {
-      type: Type.STRING,
-      description: 'Clear, reassuring plain-language summary of assessment and diagnosis',
-    },
-    medicationSchedule: {
-      type: Type.ARRAY,
-      items: {
-        type: Type.STRING,
-      },
-      description: 'Formatted plain-language medication directions',
-    },
-    importantInstructions: {
-      type: Type.ARRAY,
-      items: {
-        type: Type.STRING,
-      },
-      description: 'Key recovery lifestyle instructions and cautions',
-    },
-    followUpSteps: {
-      type: Type.STRING,
-      description: 'Follow-up timeline and clinic check-in directions',
-    },
-    whenToSeekHelp: {
-      type: Type.STRING,
-      description: 'Emergency red-flag signs requiring immediate medical intervention',
-    },
-    disclaimer: {
-      type: Type.STRING,
-      description: 'Mandatory post-visit clinical disclaimer',
-    },
+    whatWasDiscussed: { type: Type.STRING },
+    medicationSchedule: { type: Type.ARRAY, items: { type: Type.STRING } },
+    importantInstructions: { type: Type.ARRAY, items: { type: Type.STRING } },
+    followUpSteps: { type: Type.STRING },
+    whenToSeekHelp: { type: Type.STRING },
+    disclaimer: { type: Type.STRING },
   },
   required: [
     'whatWasDiscussed',
@@ -126,21 +61,58 @@ const postVisitResponseSchema = {
 const labReportSchema = {
   type: Type.OBJECT,
   properties: {
-    keyFindings: {
+    documentType: { type: Type.STRING },
+    reportDate: { type: Type.STRING },
+    issuingFacility: { type: Type.STRING },
+    parameters: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          value: { type: Type.STRING },
+          unit: { type: Type.STRING },
+          referenceRange: { type: Type.STRING },
+          abnormalFlag: { type: Type.STRING },
+          pageLocation: { type: Type.STRING },
+        },
+        required: ['name', 'value'],
+      },
+    },
+    keyFindings: { type: Type.ARRAY, items: { type: Type.STRING } },
+    summary: { type: Type.STRING },
+    abnormalities: { type: Type.BOOLEAN },
+    confidence: { type: Type.STRING, enum: ['high', 'medium', 'low'] },
+    reliable: { type: Type.BOOLEAN },
+  },
+  required: ['documentType', 'parameters', 'keyFindings', 'summary', 'abnormalities', 'confidence', 'reliable'],
+};
+
+const clinicalDocDraftSchema = {
+  type: Type.OBJECT,
+  properties: {
+    draftSummary: { type: Type.STRING },
+    chiefComplaint: { type: Type.STRING },
+    historyOfPresentIllness: { type: Type.STRING },
+    examination: { type: Type.STRING },
+    assessmentDraft: { type: Type.STRING },
+    planDraft: { type: Type.STRING },
+    patientFriendlyExplanation: { type: Type.STRING },
+    missingInformationQuestions: {
       type: Type.ARRAY,
       items: { type: Type.STRING },
-      description: 'List of 3-5 key findings or out-of-range biomarkers from the report.',
     },
-    summary: {
-      type: Type.STRING,
-      description: 'A brief, easily understandable summary of the lab results for the patient.',
-    },
-    abnormalities: {
-      type: Type.BOOLEAN,
-      description: 'True if there are any clinically significant out-of-range values, false otherwise.',
-    }
   },
-  required: ['keyFindings', 'summary', 'abnormalities'],
+  required: [
+    'draftSummary',
+    'chiefComplaint',
+    'historyOfPresentIllness',
+    'examination',
+    'assessmentDraft',
+    'planDraft',
+    'patientFriendlyExplanation',
+    'missingInformationQuestions',
+  ],
 };
 
 const defaultGenerationConfig = {
@@ -156,5 +128,6 @@ module.exports = {
   preVisitResponseSchema,
   postVisitResponseSchema,
   labReportSchema,
+  clinicalDocDraftSchema,
   defaultGenerationConfig,
 };

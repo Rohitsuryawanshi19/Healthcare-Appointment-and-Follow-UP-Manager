@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { AuthLayout } from '../layouts/AuthLayout';
@@ -6,48 +6,64 @@ import { ProtectedRoute } from './ProtectedRoute';
 import { RoleRoute } from './RoleRoute';
 
 import LandingPage from '../pages/LandingPage';
-import HomePage from '../pages/HomePage';
-import DesignSystemShowcase from '../pages/DesignSystemShowcase';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 
+const PrescriptionVerifyPage = lazy(() => import('../pages/public/PrescriptionVerifyPage'));
+const HomePage = lazy(() => import('../pages/HomePage'));
+const DesignSystemShowcase = lazy(() => import('../pages/DesignSystemShowcase'));
+const AcceptClinicInvitePage = lazy(() => import('../pages/auth/AcceptClinicInvitePage'));
+
 // Admin Portal Pages
-import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
-import AdminDoctorsPage from '../pages/admin/AdminDoctorsPage';
-import AdminDoctorCreatePage from '../pages/admin/AdminDoctorCreatePage';
-import AdminDoctorDetailsPage from '../pages/admin/AdminDoctorDetailsPage';
-import AdminAppointmentsPage from '../pages/admin/AdminAppointmentsPage';
-import AdminUsersPage from '../pages/admin/AdminUsersPage';
+const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage'));
+const AdminDoctorsPage = lazy(() => import('../pages/admin/AdminDoctorsPage'));
+const AdminDoctorCreatePage = lazy(() => import('../pages/admin/AdminDoctorCreatePage'));
+const AdminDoctorDetailsPage = lazy(() => import('../pages/admin/AdminDoctorDetailsPage'));
+const AdminAppointmentsPage = lazy(() => import('../pages/admin/AdminAppointmentsPage'));
+const AdminUsersPage = lazy(() => import('../pages/admin/AdminUsersPage'));
+const AdminClinicsPage = lazy(() => import('../pages/admin/AdminClinicsPage'));
+const ReceptionistDashboardPage = lazy(() => import('../pages/reception/ReceptionistDashboardPage'));
 
 // Doctor Portal Pages
-import DoctorDashboardPage from '../pages/doctor/DoctorDashboardPage';
-import DoctorAppointmentsPage from '../pages/doctor/DoctorAppointmentsPage';
-import DoctorAppointmentDetailsPage from '../pages/doctor/DoctorAppointmentDetailsPage';
-import DoctorSchedulePage from '../pages/doctor/DoctorSchedulePage';
-import DoctorProfilePage from '../pages/doctor/DoctorProfilePage';
+const DoctorDashboardPage = lazy(() => import('../pages/doctor/DoctorDashboardPage'));
+const DoctorAppointmentsPage = lazy(() => import('../pages/doctor/DoctorAppointmentsPage'));
+const DoctorAppointmentDetailsPage = lazy(() => import('../pages/doctor/DoctorAppointmentDetailsPage'));
+const DoctorPatientChartPage = lazy(() => import('../pages/doctor/DoctorPatientChartPage'));
+const DoctorReferralsPage = lazy(() => import('../pages/doctor/DoctorReferralsPage'));
+const DoctorContinuityPage = lazy(() => import('../pages/doctor/DoctorContinuityPage'));
+const DoctorSchedulePage = lazy(() => import('../pages/doctor/DoctorSchedulePage'));
+const DoctorProfilePage = lazy(() => import('../pages/doctor/DoctorProfilePage'));
 
 // Patient Portal Pages
-import PatientDashboardPage from '../pages/patient/PatientDashboardPage';
-import PatientDoctorsPage from '../pages/patient/PatientDoctorsPage';
-import PatientDoctorProfilePage from '../pages/patient/PatientDoctorProfilePage';
-import PatientAppointmentsPage from '../pages/patient/PatientAppointmentsPage';
-import PatientAppointmentDetailsPage from '../pages/patient/PatientAppointmentDetailsPage';
-import PatientMedicationsPage from '../pages/patient/PatientMedicationsPage';
-import PatientProfilePage from '../pages/patient/PatientProfilePage';
-import PatientBookingPage from '../pages/patient/PatientBookingPage';
-import PatientBookingConfirmationPage from '../pages/patient/PatientBookingConfirmationPage';
+const PatientDashboardPage = lazy(() => import('../pages/patient/PatientDashboardPage'));
+const PatientDoctorsPage = lazy(() => import('../pages/patient/PatientDoctorsPage'));
+const PatientDoctorProfilePage = lazy(() => import('../pages/patient/PatientDoctorProfilePage'));
+const PatientAppointmentsPage = lazy(() => import('../pages/patient/PatientAppointmentsPage'));
+const PatientAppointmentDetailsPage = lazy(() => import('../pages/patient/PatientAppointmentDetailsPage'));
+const PatientMedicationsPage = lazy(() => import('../pages/patient/PatientMedicationsPage'));
+const PatientHealthMonitoringPage = lazy(() => import('../pages/patient/PatientHealthMonitoringPage'));
+const PatientHealthVaultPage = lazy(() => import('../pages/patient/PatientHealthVaultPage'));
+const PatientFamilyHealthPage = lazy(() => import('../pages/patient/PatientFamilyHealthPage'));
+const PatientCarePlansPage = lazy(() => import('../pages/patient/PatientCarePlansPage'));
+const PatientPrivacyConsentPage = lazy(() => import('../pages/patient/PatientPrivacyConsentPage'));
+const PatientProfilePage = lazy(() => import('../pages/patient/PatientProfilePage'));
+const PatientBookingPage = lazy(() => import('../pages/patient/PatientBookingPage'));
+const PatientBookingConfirmationPage = lazy(() => import('../pages/patient/PatientBookingConfirmationPage'));
 
 export default function AppRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Loading workspace...</div>}>
+      <Routes>
       {/* 1. Public Marketing Landing Page at root */}
       <Route path="/" element={<LandingPage />} />
+      <Route path="/verify/prescription/:code" element={<PrescriptionVerifyPage />} />
 
       {/* 2. Public Auth Routes with Split Layout */}
       <Route path="/auth" element={<AuthLayout />}>
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
       </Route>
+      <Route path="/auth/accept-invite" element={<AcceptClinicInvitePage />} />
 
       {/* 3. Protected Dashboard Routes with Shared DashboardLayout */}
       <Route element={<ProtectedRoute />}>
@@ -68,6 +84,11 @@ export default function AppRoutes() {
             <Route path="/patient/appointments" element={<PatientAppointmentsPage />} />
             <Route path="/patient/appointments/:id" element={<PatientAppointmentDetailsPage />} />
             <Route path="/patient/medications" element={<PatientMedicationsPage />} />
+            <Route path="/patient/monitoring" element={<PatientHealthMonitoringPage />} />
+            <Route path="/patient/health-vault" element={<PatientHealthVaultPage />} />
+            <Route path="/patient/family-health" element={<PatientFamilyHealthPage />} />
+            <Route path="/patient/care-plans" element={<PatientCarePlansPage />} />
+            <Route path="/patient/privacy-consent" element={<PatientPrivacyConsentPage />} />
             <Route path="/patient/profile" element={<PatientProfilePage />} />
             <Route path="/appointments" element={<PatientAppointmentsPage />} />
           </Route>
@@ -78,14 +99,23 @@ export default function AppRoutes() {
             <Route path="/doctor/dashboard" element={<DoctorDashboardPage />} />
             <Route path="/doctor/appointments" element={<DoctorAppointmentsPage />} />
             <Route path="/doctor/appointments/:id" element={<DoctorAppointmentDetailsPage />} />
+            <Route path="/doctor/patients/:patientId/chart" element={<DoctorPatientChartPage />} />
+            <Route path="/doctor/continuity" element={<DoctorContinuityPage />} />
+            <Route path="/doctor/referrals" element={<DoctorReferralsPage />} />
             <Route path="/doctor/schedule" element={<DoctorSchedulePage />} />
             <Route path="/doctor/profile" element={<DoctorProfilePage />} />
+          </Route>
+
+          {/* Receptionist Portal Protected Routes (Role: RECEPTIONIST or ADMIN) */}
+          <Route element={<RoleRoute allowedRoles={['receptionist', 'admin']} />}>
+            <Route path="/reception/dashboard" element={<ReceptionistDashboardPage />} />
           </Route>
 
           {/* Admin Portal Protected Routes (Role: ADMIN only) */}
           <Route element={<RoleRoute allowedRoles={['admin']} />}>
             <Route path="/admin" element={<AdminDashboardPage />} />
             <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+            <Route path="/admin/clinics" element={<AdminClinicsPage />} />
             <Route path="/admin/doctors" element={<AdminDoctorsPage />} />
             <Route path="/admin/doctors/create" element={<AdminDoctorCreatePage />} />
             <Route path="/admin/doctors/:id" element={<AdminDoctorDetailsPage />} />
@@ -97,6 +127,7 @@ export default function AppRoutes() {
 
       {/* 4. 404 Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

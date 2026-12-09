@@ -69,4 +69,45 @@ export const adminService = {
     const res = await api.delete(`/admin/doctors/${id}/leaves/${leaveId}`);
     return res.data;
   },
+
+  // Clinics & Staff Invitations
+  async getClinics() {
+    const res = await api.get('/admin/clinics');
+    return res.data;
+  },
+
+  async createClinic(payload) {
+    const res = await api.post('/admin/clinics', payload);
+    return res.data;
+  },
+
+  async listClinicInvitations(clinicId) {
+    const res = await api.get(`/admin/clinics/${clinicId}/invitations`);
+    return res.data;
+  },
+
+  async createClinicInvitation(clinicId, payload) {
+    const res = await api.post(`/admin/clinics/${clinicId}/invitations`, payload);
+    return res.data;
+  },
+
+  async getOrganizations() {
+    const res = await api.get('/organizations');
+    return res.data;
+  },
+
+  async createOrganization(payload) {
+    const res = await api.post('/organizations', payload);
+    return res.data;
+  },
+
+  async getClinicAnalytics(clinicId) {
+    const res = await api.get(`/organizations/clinics/${clinicId}/analytics`);
+    return res.data;
+  },
+
+  async moderateReview(reviewId, payload) {
+    const res = await api.patch(`/reviews/${reviewId}/moderate`, payload);
+    return res.data;
+  },
 };

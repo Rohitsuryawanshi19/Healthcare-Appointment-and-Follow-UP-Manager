@@ -1,5 +1,6 @@
 const { Server } = require('socket.io');
 const { verifyUserToken } = require('../middleware/auth.middleware');
+const { ClinicMembership } = require('../models');
 const logger = require('../config/logger');
 
 let io = null;
@@ -65,7 +66,8 @@ function initSocket(server) {
         if (allowedOrigins.includes(normalized)) {
           return callback(null, true);
         }
-        return callback(null, true); // Fallback for transport connections
+        logger.warn({ origin }, 'Socket.IO CORS rejected unauthorized origin');
+        return callback(new Error('Blocked by Socket.IO CORS policy'), false);
       },
       credentials: true,
       methods: ['GET', 'POST'],
@@ -94,7 +96,7 @@ function initSocket(server) {
     }
   });
 
-  io.on('connection', (socket) => {
+  io.on('connection', async (socket) => {
     const userId = socket.user?._id?.toString();
     const userRole = socket.user?.role;
 
@@ -104,6 +106,27 @@ function initSocket(server) {
     if (userRole) {
       socket.join(`role:${userRole}`);
     }
+
+    try {
+      if (userId) {
+        const memberships = await ClinicMembership.find({ userId, status: 'active' }).select('clinicId');
+        memberships.forEach((m) => socket.join(`clinic:${m.clinicId.toString()}`));
+      }
+    } catch {
+      // Non-fatal room subscription guard
+    }
+
+    socket.on('join_clinic', async (clinicId) => {
+      if (!clinicId || !userId) return;
+      if (userRole === 'admin') {
+        socket.join(`clinic:${clinicId}`);
+        return;
+      }
+      const member = await ClinicMembership.exists({ clinicId, userId, status: 'active' });
+      if (member) {
+        socket.join(`clinic:${clinicId}`);
+      }
+    });
 
     logger.debug({ userId, role: userRole, socketId: socket.id }, 'User connected to real-time socket');
 
@@ -164,6 +187,19 @@ function emitToRole(role, event, data) {
 }
 
 /**
+ * Emits a tenant-scoped clinic queue update (minimal operational fields only, zero PHI notes)
+ */
+function emitClinicQueueEvent(clinicId, eventName, payload) {
+  if (!io || !clinicId) return;
+  const targetClinic = clinicId._id ? clinicId._id.toString() : clinicId.toString();
+  io.to(`clinic:${targetClinic}`).emit(eventName || 'clinic:queue_updated', {
+    clinicId: targetClinic,
+    timestamp: new Date().toISOString(),
+    ...payload,
+  });
+}
+
+/**
  * Returns current Socket.IO instance
  */
 function getIO() {
@@ -175,5 +211,6 @@ module.exports = {
   emitToUser,
   emitNotification,
   emitToRole,
+  emitClinicQueueEvent,
   getIO,
 };

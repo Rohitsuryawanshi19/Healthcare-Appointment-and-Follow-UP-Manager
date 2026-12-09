@@ -1,161 +1,95 @@
-# CareFlow Production Deployment Guide
+# CareFlow 2.0 Production Deployment & Operations Guide
 
-This guide details the complete process for deploying **CareFlow** to production across **Vercel** (Frontend) and **Render** (Backend), as well as running the multi-container production build via **Docker Compose**.
+This guide covers production deployment on **Render** (Backend + Cron), **Vercel** (Frontend), and self-hosted **Docker Compose**, plus monitoring, storage, backups, and rollback procedures.
 
 ---
 
-## 1. System Architecture
+## 1. System Topology & Readiness
 
 ```mermaid
 graph TD
-    Client[Browser / Mobile Client] -->|HTTPS + WSS| Vercel[Vercel Frontend (React + Vite + Tailwind)]
-    Client -->|HTTPS API + WebSocket| Render[Render Backend (Node.js + Express + Socket.IO)]
-    Render -->|Mongoose Pool| Atlas[(MongoDB Atlas Cluster)]
-    Render -->|Cache / Rate-Limit| Redis[(Redis / Upstash)]
-    Render -->|OAuth 2.0 & AI SDK| Google[Google Cloud (GIS, Calendar, Gemini AI)]
-    Render -->|SMTP / TLS| Email[Transactional Email (Resend / SendGrid)]
-    Vercel & Render -->|Telemetry| Sentry[Sentry Error Tracking]
+    Client[Browser / Mobile Client] -->|HTTPS + WSS| Frontend[Vercel / Nginx Static SPA]
+    Client -->|HTTPS API + Cookie + CSRF| Backend[Render / Node Express + Socket.IO]
+    Backend -->|Mongoose Pool| Mongo[(MongoDB Atlas Replica Set)]
+    Backend -->|Cache| Redis[(Upstash Redis - Optional)]
+    Backend -->|Private Blobs| Storage[(S3/R2 Private Bucket or Encrypted Volume)]
+    Backend -->|SMTP TLS| SMTP[Transactional Email]
+    Backend -->|AI / OAuth| Google[Gemini AI & Google OAuth]
+    Frontend & Backend -->|Scrubbed Errors| Sentry[Sentry]
 ```
 
-- **Frontend**: React 18 SPA hosted on Vercel with client-side routing (`/frontend/vercel.json`).
-- **Backend**: Node.js + Express 4 + Socket.IO hosted on Render with health checks at `/api/health`.
-- **Database**: MongoDB Atlas M0/M10+ with connection pooling (`maxPoolSize: 10`, `minPoolSize: 2`).
-- **Caching**: Redis (Upstash / Redis Cloud) for doctor query caching.
-- **AI & Integrations**: Google Gemini AI (`@google/genai`), Google Calendar OAuth (`googleapis`), Google Identity Services (`google-auth-library`).
+- **Health & Readiness Probes:**
+  - `GET /api/health`: Liveness probe returning `200` with runtime metadata and DB connectivity flag.
+  - `GET /api/ready`: Strict readiness probe returning `200` when `mongoose.connection.readyState === 1` and `503` when DB is disconnected. Configure load balancer / orchestrator readiness checks against `/api/ready`.
+- **HTTP Timeouts & Slow Query Alerts:** Express `server.requestTimeout` is `30000ms` (`headersTimeout: 35000ms`, `keepAliveTimeout: 65000ms`). Axios frontend timeout is `25000ms`. Mongoose queries exceeding `250ms` emit metadata-only warnings via Pino (`Slow MongoDB query detected (>250ms)`).
 
 ---
 
-## 2. Pre-Deployment External Services Checklist
+## 2. Database & Transactions Prerequisite
 
-Before launching, set up the following free/managed cloud accounts:
-
-| Service | Purpose | Dashboard Link | Required Keys / Strings |
-| :--- | :--- | :--- | :--- |
-| **MongoDB Atlas** | Primary Database | [cloud.mongodb.com](https://cloud.mongodb.com) | `MONGO_URI` connection string |
-| **Google Cloud** | Google Sign-In & Calendar Sync | [console.cloud.google.com](https://console.cloud.google.com) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` |
-| **Google AI Studio** | Gemini AI Triage Engine | [aistudio.google.com](https://aistudio.google.com/app/apikey) | `GEMINI_API_KEY` |
-| **Upstash / Redis** | Doctor Cache & Throttling | [upstash.com](https://upstash.com) | `REDIS_URL` |
-| **Sentry** | Crash & Error Reporting | [sentry.io](https://sentry.io) | `SENTRY_DSN` (Backend), `VITE_SENTRY_DSN` (Frontend) |
-| **Resend / SendGrid** | Transactional Notifications | [resend.com](https://resend.com) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` |
+- Production **must** run MongoDB Atlas or a **MongoDB Replica Set** (`rs.initiate()`) so multi-document ACID transactions (`rescheduleAppointment`, `holdSlot`, concurrent slot confirmation) operate atomically.
+- Run additive schema migrations safely before traffic cutover:
+  ```bash
+  cd backend
+  npm run migrate -- --dry-run
+  npm run migrate
+  ```
 
 ---
 
-## 3. Google Cloud OAuth & Identity Services Configuration
+## 3. Private Medical Document Storage
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/apis/credentials) and select your project.
-2. Under **OAuth consent screen**:
-   - User Type: **External**
-   - App Name: `CareFlow`
-   - Scopes:
-     - `.../auth/userinfo.email`
-     - `.../auth/userinfo.profile`
-     - `https://www.googleapis.com/auth/calendar.events` (Google Calendar sync)
-3. Under **Credentials** &rarr; **Create Credentials** &rarr; **OAuth 2.0 Client IDs** (Application type: **Web application**):
-   - **Authorized JavaScript origins**:
-     - `https://careflow-healthcare.vercel.app` *(replace with your Vercel domain)*
-     - `https://<your-custom-domain>.com`
-     - `http://localhost:5173` *(for local development)*
-     - `http://localhost` *(for local Docker)*
-   - **Authorized redirect URIs**:
-     - `https://careflow-api.onrender.com/api/calendar/callback` *(replace with your Render backend domain)*
-     - `https://<your-custom-api-domain>.com/api/calendar/callback`
-     - `http://localhost:5000/api/calendar/callback` *(for local backend)*
-     - `http://localhost/api/calendar/callback` *(for local Docker)*
+- Never expose uploaded medical files on a public bucket or unauthenticated static path.
+- Set `STORAGE_PROVIDER=s3` with private bucket credentials (`STORAGE_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `STORAGE_SIGNING_SECRET`) in multi-instance production. Local `STORAGE_PROVIDER=local` stores files outside public web root (`backend/.private-storage`) and requires persistent volume mounting if used on single-node Docker.
+- Downloads issue short-lived (`SIGNED_URL_TTL_SECONDS=120`), HMAC-signed, consent-checked, audit-logged download tokens.
 
 ---
 
-## 4. Backend Deployment on Render
+## 4. Background Cron & Worker Strategy
 
-### Option A: Render Blueprint (Infrastructure as Code - Recommended)
-1. Push this repository to GitHub.
-2. Go to [Render Dashboard](https://dashboard.render.com/) &rarr; **Blueprints** &rarr; **New Blueprint Instance**.
-3. Connect your repository. Render will automatically detect [`render.yaml`](render.yaml) and configure the `careflow-backend` web service.
-4. Fill in the missing environment variables in the Render dashboard:
-   - `MONGO_URI`
-   - `FRONTEND_URL` (e.g. `https://careflow-healthcare.vercel.app`)
-   - `CLIENT_URL` (e.g. `https://careflow-healthcare.vercel.app`)
-   - `ALLOWED_ORIGINS` (e.g. `https://careflow-healthcare.vercel.app`)
-   - `GEMINI_API_KEY`
-   - `GOOGLE_CLIENT_ID`
-   - `GOOGLE_CLIENT_SECRET`
-   - `GOOGLE_REDIRECT_URI` (e.g. `https://careflow-api.onrender.com/api/calendar/callback`)
-   - `REDIS_URL` (Optional)
-   - `SENTRY_DSN` (Optional)
-   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` (Optional)
-
-### Option B: Manual Web Service Creation
-- **Environment**: `Node`
-- **Root Directory**: `backend`
-- **Build Command**: `npm install`
-- **Start Command**: `node src/index.js`
-- **Health Check Path**: `/api/health`
+- `backend/src/jobs/medicationReminderJob.js` (every minute) and `followUpPingJob.js` (`10:00 AM` clinic timezone) use idempotent database constraints (`Notification` compound unique index + `FollowUpPingSent` markers) so duplicate deliveries are prevented across overlapping triggers.
+- **Scaling Note:** If running `> 1` backend web replica horizontally, extract cron runners into a dedicated Render Background Worker / single-leader cron container (or set `ENABLE_CRON_JOBS=false` on replicas) to avoid redundant DB scans.
 
 ---
 
-## 5. Frontend Deployment on Vercel
+## 5. Email Delivery & Retry
 
-1. Go to [Vercel Dashboard](https://vercel.com/) &rarr; **Add New Project** &rarr; Import your GitHub repository.
-2. Configure Project Settings:
-   - **Framework Preset**: `Vite`
-   - **Root Directory**: `frontend`
-   - **Build Command**: `npm run build`
-   - **Output Directory**: `dist`
-   - **Install Command**: `npm install`
-3. Add **Environment Variables**:
-   - `VITE_API_BASE_URL`: `https://careflow-api.onrender.com/api` *(Your Render backend URL + `/api`)*
-   - `VITE_SOCKET_URL`: `https://careflow-api.onrender.com` *(Your Render backend URL)*
-   - `VITE_GOOGLE_CLIENT_ID`: `YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com`
-   - `VITE_SENTRY_DSN`: `https://your_frontend_sentry_dsn@sentry.io/project-id` *(Optional)*
-4. Click **Deploy**.
+- Transactional SMTP emails (`Nodemailer >= 10.6.5`) record pending `Notification` rows before dispatch and support bounded automated retries on transient SMTP failure without storing full PHI clinical notes in notification logs.
 
 ---
 
-## 6. Cross-Domain Cookie & CORS Security Configuration
+## 6. Security Headers, CORS, Cookies & Logging Redaction
 
-When frontend and backend are hosted on distinct domains (e.g. `vercel.app` and `onrender.com`):
-
-1. **Backend Environment Variables**:
-   ```env
-   COOKIE_SAME_SITE=none
-   COOKIE_SECURE=true
-   FRONTEND_URL=https://careflow-healthcare.vercel.app
-   ALLOWED_ORIGINS=https://careflow-healthcare.vercel.app
-   ```
-2. **Browsers**: `SameSite=None; Secure` is mandatory for cross-site `httpOnly` authentication cookies to be delivered on API requests and WebSocket handshakes (`withCredentials: true`).
+- **Cross-Domain (Vercel + Render):** Set `COOKIE_SAME_SITE=none` and `COOKIE_SECURE=true`. Ensure `FRONTEND_URL`, `CLIENT_URL`, and `ALLOWED_ORIGINS` list exact production HTTPS origins.
+- **Same-Origin (Docker Compose + Nginx):** Set `COOKIE_SAME_SITE=lax` and `COOKIE_SECURE=true` (behind HTTPS TLS termination). Inject `JWT_SECRET` and `JWT_REFRESH_SECRET` (`32+` unique random characters) via secret manager — never hardcode secrets in `docker-compose.prod.yml`.
+- **Logging & Sentry Redaction:** Pino redacts cookies, `Authorization`, `X-CSRF-Token`, `password`, `token`, `accessToken`, `refreshToken`, `idToken`, `pdfBase64`, and OAuth secrets. Sentry initializes with `sendDefaultPii: false` and a `beforeSend` hook stripping cookies, request payloads, and auth headers.
 
 ---
 
-## 7. Local / Self-Hosted Production with Docker Compose
+## 7. Backup & Restore Procedure
 
-To run the complete production stack (MongoDB + Redis + Backend + Frontend/Nginx) locally or on a single VPS:
-
-1. Create a `.env` in the root directory:
+1. **Automated Cloud Backups:** Enable MongoDB Atlas Continuous Cloud Backups with point-in-time recovery (PITR) + private storage bucket versioning.
+2. **Logical Snapshot & Checksum-Verified Restore (Self-Hosted / Pre-Migration):**
    ```bash
-   cp .env.example .env
-   # Edit .env with your Google and Gemini API keys
-   ```
-2. Build and start all containers:
-   ```bash
-   docker compose -f docker-compose.prod.yml up --build -d
-   ```
-3. Access the application:
-   - **Frontend**: `http://localhost` (Port 80)
-   - **Backend API**: `http://localhost/api` (Proxied via Nginx)
-   - **Health Check**: `http://localhost/api/health`
-   - **WebSocket**: `ws://localhost/socket.io`
-
-4. To stop services:
-   ```bash
-   docker compose -f docker-compose.prod.yml down
+   cd backend
+   MONGO_URI="$MONGO_URI" node scripts/backupRestore.js --backup --out ./backups/pre-release
+   # Verify & restore (rejects tampered files via SHA-256 manifest.json):
+   MONGO_URI="$MONGO_URI" node scripts/backupRestore.js --restore --in ./backups/pre-release
    ```
 
 ---
 
-## 8. Verification & Smoke Test Checklist
+## 8. Deployment & Rollback Plan
 
-- [ ] **Health Check**: `curl -I https://careflow-api.onrender.com/api/health` returns `HTTP 200 OK`.
-- [ ] **Auth Cookie Verification**: Log in via email/password or Google GIS. Confirm `token` cookie has `HttpOnly`, `Secure`, and `SameSite=None` attributes in Browser DevTools.
-- [ ] **Real-Time Notification Verification**: Open two browser tabs (Patient & Doctor). Book an appointment; verify the doctor receives an instant Socket.IO toast notification without page refresh.
-- [ ] **Google Calendar Sync**: Navigate to Doctor Profile &rarr; Connect Google Calendar. Complete OAuth flow and verify events sync.
-- [ ] **AI Triage Verification**: Submit a medical query in the AI Triage Assistant. Confirm structured recommendations are generated (or heuristic fallback triggers seamlessly on invalid key).
-- [ ] **Redis Connection**: Check backend logs on startup: `Redis client connected successfully` (or non-fatal warning if disabled).
+### Pre-Cutover Checklist
+1. Take verified snapshot (`backupRestore.js --backup` or Atlas snapshot).
+2. Run `npm run migrate -- --dry-run`, verify zero destructive changes, then `npm run migrate`.
+3. Deploy backend (`careflow-backend`) and verify `GET /api/ready` returns `200 {"ready":true}`.
+4. Deploy frontend (`vite build`) and verify `/verify/prescription/...` and `/api/auth/me` over HTTPS.
+
+### Emergency Rollback Steps
+1. **Application Rollback:** Revert Render service and Vercel deployment to the prior known-good commit/image immediately.
+2. **Database Rollback (only if schema state incompatible):**
+   - Run `npm run migrate -- --rollback` to unset schema backfill markers without altering legacy user/appointment/prescription documents.
+   - If full data recovery is needed, restore the pre-release snapshot using MongoDB Atlas PITR or `node scripts/backupRestore.js --restore --in <snapshotDir>`.
+   - **Never delete or truncate `auditlogs`** during rollback.

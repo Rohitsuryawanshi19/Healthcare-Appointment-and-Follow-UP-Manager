@@ -17,7 +17,7 @@ const features = [
   {
     icon: Lock,
     title: 'Atomic Slot Hold Protection',
-    description: '10-minute temporary mutex reservation prevents double-booking race conditions during high concurrent traffic.',
+    description: '5-minute temporary slot reservation prevents double-booking race conditions during concurrent patient checkouts.',
     tag: 'Concurrency Safe',
   },
   {

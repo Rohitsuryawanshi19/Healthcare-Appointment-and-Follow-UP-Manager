@@ -18,6 +18,19 @@ const doctorSchema = new mongoose.Schema(
       required: [true, 'User ID reference is required for Doctor profile'],
       unique: true,
     },
+    clinicId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Clinic',
+      default: null,
+      index: true,
+    },
+    clinicIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Clinic' }],
+    organizationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Organization',
+      default: null,
+      index: true,
+    },
     specialization: {
       type: String,
       required: [true, 'Specialization is required'],
@@ -89,6 +102,11 @@ const doctorSchema = new mongoose.Schema(
       default: 30, // 30 minutes
       min: [10, 'Slot duration must be at least 10 minutes'],
       max: [120, 'Slot duration cannot exceed 120 minutes'],
+    },
+    timezone: {
+      type: String,
+      default: process.env.CLINIC_TIMEZONE || 'Asia/Kolkata',
+      trim: true,
     },
     verificationStatus: {
       type: String,

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" fill="none" role="img" aria-labelledby="emptyFamilyTitle">
+  <title id="emptyFamilyTitle">Family Health Circle empty state</title>
+  <rect x="28" y="24" width="184" height="132" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <circle cx="92" cy="76" r="20" fill="#CCFBF1" stroke="#0D9488" stroke-width="2"/>
+  <circle cx="148" cy="76" r="20" fill="#E0F2FE" stroke="#0369A1" stroke-width="2"/>
+  <path d="M68 124C68 110.745 78.7452 100 92 100C105.255 100 116 110.745 116 124" stroke="#0D9488" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M124 124C124 110.745 134.745 100 148 100C161.255 100 172 110.745 172 124" stroke="#0369A1" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="120" cy="76" r="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+  <path d="M116 76H124M120 72V80" stroke="#0D9488" stroke-width="2" stroke-linecap="round"/>
+</svg>

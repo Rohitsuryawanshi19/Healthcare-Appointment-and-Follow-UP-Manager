@@ -1,153 +1,150 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Check, Heart, Stethoscope, Shield, Sparkles, Clock, Calendar, ArrowRight } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
+import { Check, Heart, Stethoscope } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
+
+const patientBenefits = [
+  'Browse clinicians approved by platform administrators',
+  '5-minute slot hold reservation while completing symptom intake',
+  'Informational pre-visit questions to help prepare for your visit',
+  'Plain-language post-visit care summaries written from doctor notes',
+  'Scheduled medication email reminders and Google Calendar sync',
+  'Self-service appointment cancellation and conflict-checked rescheduling',
+];
+
+const doctorBenefits = [
+  'Database-enforced slot locks to prevent overlapping bookings',
+  'Pre-visit chief complaint context visible in the appointment queue',
+  'Structured clinical notes, diagnosis, and e-prescription workspace',
+  'Timezone-aware working hours and scheduled leave conflict handling',
+  'Two-way Google Calendar event sync on booking, reschedule, or leave',
+  'Separate AI extraction vs clinician-verified record confirmation',
+];
 
 export function PatientDoctorBenefitsSection() {
   const [activeView, setActiveView] = useState('patients');
 
   return (
-    <section id="benefits" className="py-20 bg-slate-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
-            <span>Tailored Workflows</span>
+    <section id="benefits" className="py-16 sm:py-20 bg-white border-b border-slate-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="max-w-2xl space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+              Built for Both Sides of Care
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+              Dedicated portals for patients and clinical teams
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600">
+              Each role sees focused tools with strict role-based backend access controls.
+            </p>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            Designed for both patients and healthcare providers.
-          </h2>
-          <p className="text-base text-slate-600">
-            CareFlow unifies the entire consultation lifecycle with dedicated features solving patient anxiety and physician burnout.
-          </p>
 
-          {/* Toggle Button */}
-          <div className="pt-2 flex justify-center">
-            <div className="inline-flex rounded-2xl bg-white p-1.5 border border-slate-200 shadow-2xs">
-              <button
-                onClick={() => setActiveView('patients')}
-                className={`px-5 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
-                  activeView === 'patients'
-                    ? 'bg-teal-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                For Patients
-              </button>
-              <button
-                onClick={() => setActiveView('doctors')}
-                className={`px-5 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
-                  activeView === 'doctors'
-                    ? 'bg-teal-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                For Doctors & Clinics
-              </button>
-            </div>
+          <div
+            role="tablist"
+            aria-label="Highlight portal benefits"
+            className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 self-start"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === 'patients'}
+              onClick={() => setActiveView('patients')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer focus-ring ${
+                activeView === 'patients'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              For Patients
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === 'doctors'}
+              onClick={() => setActiveView('doctors')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer focus-ring ${
+                activeView === 'doctors'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              For Doctors & Clinics
+            </button>
           </div>
         </div>
 
-        {/* Benefits Content */}
-        <div className="grid lg:grid-cols-2 gap-8 items-stretch">
-          {/* Patient Benefits Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className={`rounded-3xl border p-8 bg-white shadow-sm flex flex-col justify-between space-y-6 ${
-              activeView === 'patients' ? 'ring-2 ring-teal-600 border-teal-300' : 'border-slate-200/80 opacity-90'
+        <div className="grid lg:grid-cols-2 gap-6 items-stretch">
+          {/* Patient Benefits */}
+          <div
+            className={`rounded-2xl border p-6 sm:p-8 bg-slate-50/70 flex flex-col justify-between gap-6 transition-colors ${
+              activeView === 'patients' ? 'border-teal-700 ring-1 ring-teal-700/20 bg-white' : 'border-slate-200'
             }`}
           >
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div className="flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-600">
-                  <Heart className="h-6 w-6" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 border border-teal-200/70 text-teal-700">
+                  <Heart className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <Badge variant="primary">Patient Portal</Badge>
               </div>
-
               <div>
-                <h3 className="text-2xl font-bold text-slate-900">Seamless, Stress-Free Care</h3>
-                <p className="text-sm text-slate-500 mt-1">Everything you need before and after your consultation.</p>
+                <h3 className="text-xl font-bold text-slate-900">Clear Care Coordination</h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  Manage bookings, prescriptions, profiles, and consent from any viewport.
+                </p>
               </div>
-
-              <div className="space-y-3.5">
-                {[
-                  'Book appointments in under 60 seconds with verified specialists',
-                  '10-minute guaranteed slot hold while submitting symptom details',
-                  'Pre-visit AI suggestions on key questions to ask your doctor',
-                  'Plain-language post-visit medication schedules (no confusing jargon)',
-                  'Automatic calendar invites and email dosage reminders',
-                  'Easy self-service cancellations and reschedule requests',
-                ].map((text, i) => (
-                  <div key={i} className="flex items-start gap-3 text-sm text-slate-700">
-                    <div className="h-5 w-5 rounded-full bg-teal-50 text-teal-700 flex items-center justify-center shrink-0 mt-0.5 font-bold">
-                      <Check className="h-3.5 w-3.5" />
-                    </div>
+              <ul className="space-y-3">
+                {patientBenefits.map((text) => (
+                  <li key={text} className="flex items-start gap-2.5 text-sm text-slate-700">
+                    <Check className="h-4 w-4 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{text}</span>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
-
             <a href="#search-doctors">
-              <Button variant="primary" size="md" className="w-full justify-center">
-                Find a Doctor Now
+              <Button type="button" variant="primary" size="md" className="w-full justify-center">
+                Find a Doctor
               </Button>
             </a>
-          </motion.div>
+          </div>
 
-          {/* Doctor Benefits Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.1 }}
-            className={`rounded-3xl border p-8 bg-white shadow-sm flex flex-col justify-between space-y-6 ${
-              activeView === 'doctors' ? 'ring-2 ring-teal-600 border-teal-300' : 'border-slate-200/80 opacity-90'
+          {/* Doctor Benefits */}
+          <div
+            className={`rounded-2xl border p-6 sm:p-8 bg-slate-50/70 flex flex-col justify-between gap-6 transition-colors ${
+              activeView === 'doctors' ? 'border-teal-700 ring-1 ring-teal-700/20 bg-white' : 'border-slate-200'
             }`}
           >
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div className="flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-600">
-                  <Stethoscope className="h-6 w-6" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 border border-sky-200/70 text-sky-800">
+                  <Stethoscope className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <Badge variant="secondary">Physician Suite</Badge>
+                <Badge variant="info">Physician & Admin Suite</Badge>
               </div>
-
               <div>
-                <h3 className="text-2xl font-bold text-slate-900">Zero Administrative Burnout</h3>
-                <p className="text-sm text-slate-500 mt-1">Focus on clinical diagnoses while automation handles the rest.</p>
+                <h3 className="text-xl font-bold text-slate-900">Reliable Clinical Workflows</h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  Predictable daily queues, leave conflict protection, and audited record access.
+                </p>
               </div>
-
-              <div className="space-y-3.5">
-                {[
-                  'Zero double-booking guarantee backed by database atomic locks',
-                  'Pre-visit chief complaints and triage urgency ready before patient enters',
-                  'AI Clinical note converter: turn brief doctor notes into full patient summaries',
-                  'Flexible leave scheduler that auto-cancels and notifies affected patients',
-                  'Two-way Google Calendar synchronization for clinics and personal schedules',
-                  'Comprehensive practice metrics: consultation counts, ratings, and revenue',
-                ].map((text, i) => (
-                  <div key={i} className="flex items-start gap-3 text-sm text-slate-700">
-                    <div className="h-5 w-5 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5 font-bold">
-                      <Check className="h-3.5 w-3.5" />
-                    </div>
+              <ul className="space-y-3">
+                {doctorBenefits.map((text) => (
+                  <li key={text} className="flex items-start gap-2.5 text-sm text-slate-700">
+                    <Check className="h-4 w-4 text-sky-800 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{text}</span>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
-
             <Link to="/auth/login">
-              <Button variant="outline" size="md" className="w-full justify-center">
-                Physician Portal Access
+              <Button type="button" variant="outline" size="md" className="w-full justify-center">
+                Sign In to Clinician Portal
               </Button>
             </Link>
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>

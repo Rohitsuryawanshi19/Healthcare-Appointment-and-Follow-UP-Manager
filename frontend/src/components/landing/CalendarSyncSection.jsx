@@ -106,7 +106,7 @@ export function CalendarSyncSection() {
                     <span className="text-slate-400">Daily Standup</span>
                   </div>
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-teal-50 border border-teal-200/80 text-teal-900 font-semibold">
-                    <span>10:30 AM - Patient Rohit Suryawanshi (CareFlow)</span>
+                    <span>10:30 AM - Confirmed Clinic Consultation</span>
                     <Badge variant="primary" size="sm">Confirmed</Badge>
                   </div>
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-700">

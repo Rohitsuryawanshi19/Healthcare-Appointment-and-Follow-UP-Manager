@@ -45,6 +45,8 @@ export default function LoginPage() {
       navigate('/doctor/dashboard', { replace: true });
     } else if (user?.role === 'admin') {
       navigate('/admin/dashboard', { replace: true });
+    } else if (user?.role === 'receptionist') {
+      navigate('/reception/dashboard', { replace: true });
     } else {
       navigate(from === '/' ? '/dashboard' : from, { replace: true });
     }

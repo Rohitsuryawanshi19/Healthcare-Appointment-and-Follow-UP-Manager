@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const {
   generateAuthUrl,
   handleOAuthCallback,
@@ -5,12 +6,25 @@ const {
 } = require('../services/calendarService');
 const { User, Appointment } = require('../models');
 
+const ALLOWED_RETURN_PATHS = new Set(['/patient/profile', '/doctor/profile', '/patient/appointments']);
+
+function sanitizeReturnPath(rawPath, fallbackPath = '/patient/profile') {
+  if (typeof rawPath !== 'string') return fallbackPath;
+  const trimmed = rawPath.trim();
+  if (ALLOWED_RETURN_PATHS.has(trimmed)) return trimmed;
+  if (/^\/(patient|doctor)\/[a-zA-Z0-9/_-]*$/.test(trimmed) && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  return fallbackPath;
+}
+
 // @desc    Initiate Google Calendar OAuth flow
 // @route   GET /api/calendar/connect
 // @access  Private (Patient or Doctor)
 exports.connectGoogleCalendar = async (req, res, next) => {
   try {
-    const returnTo = req.query.returnTo || (req.user.role === 'doctor' ? '/doctor/profile' : '/patient/profile');
+    const defaultPath = req.user.role === 'doctor' ? '/doctor/profile' : '/patient/profile';
+    const returnTo = sanitizeReturnPath(req.query.returnTo, defaultPath);
     const authUrl = generateAuthUrl(req.user._id, returnTo);
 
     // If request accepts JSON or wants JSON payload
@@ -46,8 +60,9 @@ exports.handleGoogleCallback = async (req, res, next) => {
     }
 
     const { user, returnTo } = await handleOAuthCallback(code, state);
+    const safeReturnTo = sanitizeReturnPath(returnTo, '/patient/profile');
 
-    res.redirect(`${clientUrl}${returnTo}?calendarConnected=true&email=${encodeURIComponent(user.googleCalendar?.calendarEmail || user.email)}`);
+    res.redirect(`${clientUrl}${safeReturnTo}?calendarConnected=true&email=${encodeURIComponent(user.googleCalendar?.calendarEmail || user.email)}`);
   } catch (err) {
     console.error('Google OAuth callback error:', err.message);
     const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
@@ -102,12 +117,29 @@ exports.disconnectGoogleCalendar = async (req, res, next) => {
 
 // @desc    Retry syncing an appointment to Google Calendar
 // @route   POST /api/calendar/sync/:appointmentId
-// @access  Private
+// @access  Private (Owner Patient, Assigned Doctor, or Admin)
 exports.retrySyncAppointment = async (req, res, next) => {
   try {
     const { appointmentId } = req.params;
-    const result = await syncAppointmentCalendarEvent(appointmentId);
+    if (!mongoose.Types.ObjectId.isValid(appointmentId)) {
+      return res.status(400).json({ success: false, message: 'Invalid Appointment ID format.' });
+    }
 
+    const existing = await Appointment.findById(appointmentId).populate('doctorId', 'userId');
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Appointment not found.' });
+    }
+
+    const userId = String(req.user._id);
+    const isPatient = String(existing.patientId) === userId;
+    const isDoctor = req.user.role === 'doctor' && String(existing.doctorId?.userId) === userId;
+    const isAdmin = req.user.role === 'admin';
+
+    if (!isPatient && !isDoctor && !isAdmin) {
+      return res.status(403).json({ success: false, message: 'Unauthorized to sync this appointment.' });
+    }
+
+    const result = await syncAppointmentCalendarEvent(appointmentId);
     const updated = await Appointment.findById(appointmentId);
 
     res.status(200).json({

@@ -5,6 +5,30 @@ const connectDB = async () => {
   try {
     const connUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/careflow';
     
+    // Slow-query observability hook (>250ms threshold, metadata only, zero PHI)
+    if (process.env.NODE_ENV !== 'test') {
+      mongoose.plugin((schema) => {
+        schema.pre(/^find|count|aggregate|update|delete/, function () {
+          this._queryStartMs = Date.now();
+        });
+        schema.post(/^find|count|aggregate|update|delete/, function () {
+          if (this._queryStartMs) {
+            const durationMs = Date.now() - this._queryStartMs;
+            if (durationMs > 250) {
+              logger.warn(
+                {
+                  durationMs,
+                  collection: this.mongooseCollection?.name || this.model?.collection?.name || 'unknown',
+                  op: this.op || 'query',
+                },
+                'Slow MongoDB query detected (>250ms)'
+              );
+            }
+          }
+        });
+      });
+    }
+
     // Configure production-ready connection options
     const conn = await mongoose.connect(connUri, {
       maxPoolSize: 10,
@@ -18,7 +42,7 @@ const connectDB = async () => {
 
     // Synchronize Mongoose compound unique indexes to guarantee database-level concurrency protection in non-production
     if (process.env.NODE_ENV !== 'production') {
-      const { Appointment, Doctor, User, DoctorLeave, Notification, Prescription } = require('../models');
+      const { Appointment, Doctor, User, DoctorLeave, Notification, Prescription, MedicationEvent, HealthMeasurement, Referral, Clinic, ClinicMembership, ClinicInvitation, QueueToken, CarePlan, RecoveryJourney, AiInvocation, Organization, Review, AuditLog, Consent, MedicalRecord, FamilyMemberAccess, CareTask } = require('../models');
       await Promise.all([
         Appointment.syncIndexes(),
         Doctor.syncIndexes(),
@@ -26,6 +50,23 @@ const connectDB = async () => {
         DoctorLeave.syncIndexes(),
         Notification.syncIndexes(),
         Prescription.syncIndexes(),
+        MedicationEvent.syncIndexes(),
+        HealthMeasurement.syncIndexes(),
+        Referral.syncIndexes(),
+        Clinic.syncIndexes(),
+        ClinicMembership.syncIndexes(),
+        ClinicInvitation.syncIndexes(),
+        QueueToken.syncIndexes(),
+        CarePlan.syncIndexes(),
+        RecoveryJourney.syncIndexes(),
+        AiInvocation.syncIndexes(),
+        Organization.syncIndexes(),
+        Review.syncIndexes(),
+        AuditLog.syncIndexes(),
+        Consent.syncIndexes(),
+        MedicalRecord.syncIndexes(),
+        FamilyMemberAccess.syncIndexes(),
+        CareTask.syncIndexes(),
       ]).catch((err) => logger.warn({ err: err.message }, 'Non-fatal index sync warning'));
 
       logger.debug('MongoDB Compound Unique Indexes Synchronized');

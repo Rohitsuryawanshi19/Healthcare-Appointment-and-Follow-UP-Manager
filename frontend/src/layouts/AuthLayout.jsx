@@ -46,7 +46,7 @@ export function AuthLayout() {
               <div className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-500/20 text-teal-400 shrink-0">
                 <CheckCircle2 className="h-4 w-4" />
               </div>
-              <span>Zero double-booking guarantee with atomic slot holds</span>
+              <span>Atomic 5-minute slot holds during intake</span>
             </div>
             <div className="flex items-center gap-3 text-sm text-slate-200">
               <div className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-500/20 text-teal-400 shrink-0">
@@ -57,9 +57,9 @@ export function AuthLayout() {
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between text-xs text-teal-200/70 border-t border-white/10 pt-6">
-          <span>HIPAA & GDPR Ready</span>
-          <span>99.9% Uptime SLA</span>
+        <div className="relative z-10 flex items-center justify-between text-xs text-teal-200/80 border-t border-white/10 pt-6">
+          <span>Cookie + CSRF Protected</span>
+          <span>Real-Time Availability</span>
         </div>
       </div>
 

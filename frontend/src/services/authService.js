@@ -30,4 +30,10 @@ export const authService = {
     const res = await api.post('/auth/google', { idToken });
     return res.data;
   },
+
+  // Accept admin-issued clinic staff invitation
+  async acceptClinicInvitation(payload) {
+    const res = await api.post('/auth/clinic-invitations/accept', payload);
+    return res.data;
+  },
 };

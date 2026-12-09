@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   RotateCw,
   HelpCircle,
+  Star,
 } from 'lucide-react';
 import { patientService } from '../../services/patientService';
 import { appointmentService } from '../../services/appointmentService';
@@ -80,6 +81,38 @@ export default function PatientAppointmentDetailsPage() {
   // Post-Visit AI Summary Retry State
   const [isRetryingAI, setIsRetryingAI] = useState(false);
   const [isSyncingCalendar, setIsSyncingCalendar] = useState(false);
+
+  // Verified Visit Feedback State
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+    setIsSubmittingReview(true);
+    try {
+      await patientService.submitVerifiedReview({
+        appointmentId: id,
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+      });
+      setReviewSubmitted(true);
+      toast({
+        title: 'Feedback Recorded',
+        description: 'Thank you for sharing verified visit feedback.',
+        variant: 'success',
+      });
+    } catch (err) {
+      toast({
+        title: 'Feedback Error',
+        description: err.response?.data?.message || err.message || 'Unable to submit feedback.',
+        variant: 'error',
+      });
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  };
 
   // Sync / Retry Google Calendar Event
   const handleSyncCalendar = async () => {
@@ -656,6 +689,64 @@ export default function PatientAppointmentDetailsPage() {
               )}
             </CardContent>
           </Card>
+
+          {isCompleted && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Star className="h-4 w-4 text-amber-500" />
+                  Verified Visit Feedback
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {reviewSubmitted ? (
+                  <p className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md p-3">
+                    Your verified visit feedback has been submitted.
+                  </p>
+                ) : (
+                  <form onSubmit={handleSubmitReview} className="space-y-3">
+                    <p className="text-xs text-slate-600">
+                      Verified patient experience feedback only; separate from clinical outcomes.
+                    </p>
+                    <div>
+                      <label htmlFor="review-rating" className="block text-xs font-medium text-slate-700 mb-1">
+                        Visit Rating
+                      </label>
+                      <select
+                        id="review-rating"
+                        value={reviewRating}
+                        onChange={(e) => setReviewRating(Number(e.target.value))}
+                        className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm bg-white"
+                      >
+                        <option value={5}>5 - Very Good</option>
+                        <option value={4}>4 - Good</option>
+                        <option value={3}>3 - Satisfactory</option>
+                        <option value={2}>2 - Fair</option>
+                        <option value={1}>1 - Needs Improvement</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="review-comment" className="block text-xs font-medium text-slate-700 mb-1">
+                        Comment (optional)
+                      </label>
+                      <textarea
+                        id="review-comment"
+                        rows={3}
+                        maxLength={800}
+                        value={reviewComment}
+                        onChange={(e) => setReviewComment(e.target.value)}
+                        placeholder="Share communication or appointment experience..."
+                        className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <Button type="submit" size="sm" isLoading={isSubmittingReview}>
+                      Submit Verified Feedback
+                    </Button>
+                  </form>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
     </PageTransition>

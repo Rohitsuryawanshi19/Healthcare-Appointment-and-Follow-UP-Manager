@@ -18,7 +18,31 @@ beforeAll(async () => {
   await mongoose.connect(uri);
 
   // Sync Mongoose compound unique indexes in test DB
-  const { Appointment, Doctor, User, DoctorLeave, Notification, Prescription } = require('../models');
+  const {
+    Appointment,
+    Doctor,
+    User,
+    DoctorLeave,
+    Notification,
+    Prescription,
+    AuditLog,
+    Consent,
+    MedicalRecord,
+    FamilyMemberAccess,
+    CareTask,
+    MedicationEvent,
+    HealthMeasurement,
+    Referral,
+    Clinic,
+    ClinicMembership,
+    ClinicInvitation,
+    QueueToken,
+    CarePlan,
+    RecoveryJourney,
+    AiInvocation,
+    Organization,
+    Review,
+  } = require('../models');
   await Promise.all([
     Appointment.syncIndexes(),
     Doctor.syncIndexes(),
@@ -26,6 +50,23 @@ beforeAll(async () => {
     DoctorLeave.syncIndexes(),
     Notification.syncIndexes(),
     Prescription.syncIndexes(),
+    AuditLog.syncIndexes(),
+    Consent.syncIndexes(),
+    MedicalRecord.syncIndexes(),
+    FamilyMemberAccess.syncIndexes(),
+    CareTask.syncIndexes(),
+    MedicationEvent.syncIndexes(),
+    HealthMeasurement.syncIndexes(),
+    Referral.syncIndexes(),
+    Clinic.syncIndexes(),
+    ClinicMembership.syncIndexes(),
+    ClinicInvitation.syncIndexes(),
+    QueueToken.syncIndexes(),
+    CarePlan.syncIndexes(),
+    RecoveryJourney.syncIndexes(),
+    AiInvocation.syncIndexes(),
+    Organization.syncIndexes(),
+    Review.syncIndexes(),
   ]);
 });
 

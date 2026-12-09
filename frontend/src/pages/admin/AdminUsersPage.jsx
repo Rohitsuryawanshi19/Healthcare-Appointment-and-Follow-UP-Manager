@@ -9,6 +9,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Avatar, AvatarFallback } from '../../components/ui/Avatar';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { PageTransition } from '../../components/ui/PageTransition';
 
 export default function AdminUsersPage() {
@@ -57,6 +58,10 @@ export default function AdminUsersPage() {
       <PageHeader
         title="User Account Directory"
         description="Comprehensive directory of all registered Patients, Practicing Doctors, and System Administrators."
+        breadcrumbs={[
+          { label: 'Admin Console', to: '/admin/dashboard' },
+          { label: 'User Directory' },
+        ]}
         badge={<Badge variant="primary">{users.length} Registered Accounts</Badge>}
       />
 
@@ -110,9 +115,10 @@ export default function AdminUsersPage() {
       ) : error ? (
         <ErrorState title="Error Loading Users" description={error} onRetry={loadUsers} />
       ) : users.length === 0 ? (
-        <Card className="p-12 text-center text-xs text-slate-500">
-          No user accounts found matching your filter criteria.
-        </Card>
+        <EmptyState
+          title="No user accounts found"
+          description="No registered users matched the selected role or search criteria."
+        />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">

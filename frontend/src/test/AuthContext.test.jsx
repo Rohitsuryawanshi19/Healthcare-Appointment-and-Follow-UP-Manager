@@ -108,6 +108,8 @@ describe('AuthContext Integration', () => {
 
     expect(screen.getByTestId('user-email').textContent).toBe('test@demo.com');
     expect(screen.getByTestId('auth').textContent).toBe('true');
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
 
     // Perform Logout
     await act(async () => {

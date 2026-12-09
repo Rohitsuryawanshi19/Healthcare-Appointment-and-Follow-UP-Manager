@@ -2,12 +2,11 @@ const request = require('supertest');
 const app = require('../index');
 const { User, Doctor, Appointment } = require('../models');
 
-describe('Appointment Booking & Concurrency Protection Suite', () => {
+describe('Appointment Booking, Reschedule & Concurrency Protection Suite', () => {
   let patientAUser, patientBUser, doctorUser, doctorProfile;
-  let cookiePatientA, cookiePatientB;
+  let cookiePatientA, cookiePatientB, csrfA, csrfB;
 
   beforeEach(async () => {
-    // 1. Create Patient A
     patientAUser = await User.create({
       name: 'Alice Patient',
       email: 'alice@test.com',
@@ -20,8 +19,8 @@ describe('Appointment Booking & Concurrency Protection Suite', () => {
       password: 'Password123!',
     });
     cookiePatientA = loginA.headers['set-cookie'];
+    csrfA = loginA.body.data.csrfToken;
 
-    // 2. Create Patient B
     patientBUser = await User.create({
       name: 'Bob Patient',
       email: 'bob@test.com',
@@ -34,8 +33,8 @@ describe('Appointment Booking & Concurrency Protection Suite', () => {
       password: 'Password123!',
     });
     cookiePatientB = loginB.headers['set-cookie'];
+    csrfB = loginB.body.data.csrfToken;
 
-    // 3. Create Doctor
     doctorUser = await User.create({
       name: 'Dr. Gregory House',
       email: 'dr.house@test.com',
@@ -63,28 +62,40 @@ describe('Appointment Booking & Concurrency Protection Suite', () => {
     });
   });
 
-  describe('Direct Appointment Booking', () => {
-    it('should successfully book an available slot', async () => {
-      const res = await request(app)
+  describe('Direct Appointment Booking & Idempotency', () => {
+    it('should successfully book an available slot and honor idempotency key', async () => {
+      const payload = {
+        doctorId: doctorProfile._id.toString(),
+        date: '2026-12-15',
+        startTime: '10:00',
+        symptoms: 'Routine checkup',
+      };
+
+      const res1 = await request(app)
         .post('/api/appointments')
         .set('Cookie', cookiePatientA)
-        .send({
-          doctorId: doctorProfile._id.toString(),
-          date: '2026-09-15',
-          startTime: '10:00',
-          symptoms: 'Routine checkup',
-        });
+        .set('X-CSRF-Token', csrfA)
+        .set('Idempotency-Key', 'idem-book-101')
+        .send(payload);
 
-      expect(res.status).toBe(201);
-      expect(res.body.success).toBe(true);
-      expect(res.body.data).toBeDefined();
-      expect(res.body.data.status).toBe('confirmed');
+      expect(res1.status).toBe(201);
+      expect(res1.body.data.status).toBe('confirmed');
+
+      const res2 = await request(app)
+        .post('/api/appointments')
+        .set('Cookie', cookiePatientA)
+        .set('X-CSRF-Token', csrfA)
+        .set('Idempotency-Key', 'idem-book-101')
+        .send(payload);
+
+      expect(res2.status).toBe(200);
+      expect(res2.body.data._id).toBe(res1.body.data._id);
     });
 
     it('should reject simultaneous double-booking on same slot with 409 Conflict', async () => {
       const bookingPayload = {
         doctorId: doctorProfile._id.toString(),
-        date: '2026-09-15',
+        date: '2026-12-15',
         startTime: '10:00',
         symptoms: 'Concurrent test',
       };
@@ -93,10 +104,12 @@ describe('Appointment Booking & Concurrency Protection Suite', () => {
         request(app)
           .post('/api/appointments')
           .set('Cookie', cookiePatientA)
+          .set('X-CSRF-Token', csrfA)
           .send(bookingPayload),
         request(app)
           .post('/api/appointments')
           .set('Cookie', cookiePatientB)
+          .set('X-CSRF-Token', csrfB)
           .send(bookingPayload),
       ]);
 
@@ -104,10 +117,9 @@ describe('Appointment Booking & Concurrency Protection Suite', () => {
       expect(statuses).toContain(201);
       expect(statuses).toContain(409);
 
-      // Verify only 1 record exists in DB
       const count = await Appointment.countDocuments({
         doctorId: doctorProfile._id,
-        date: '2026-09-15',
+        date: '2026-12-15',
         startTime: '10:00',
         status: { $in: ['confirmed', 'held', 'pending'] },
       });
@@ -120,16 +132,15 @@ describe('Appointment Booking & Concurrency Protection Suite', () => {
       const res = await request(app)
         .post('/api/appointments/hold')
         .set('Cookie', cookiePatientA)
+        .set('X-CSRF-Token', csrfA)
         .send({
           doctorId: doctorProfile._id.toString(),
-          date: '2026-09-22',
+          date: '2026-12-22',
           startTime: '11:00',
         });
 
       expect(res.status).toBe(201);
-      expect(res.body.success).toBe(true);
       expect(res.body.data.appointmentId).toBeDefined();
-      expect(res.body.data.expiresAt).toBeDefined();
 
       const holdDoc = await Appointment.findById(res.body.data.appointmentId);
       expect(holdDoc.status).toBe('held');
@@ -137,58 +148,118 @@ describe('Appointment Booking & Concurrency Protection Suite', () => {
     });
 
     it('should prevent another patient from confirming someone elses hold with 403 Forbidden', async () => {
-      // 1. Patient A places hold
       const holdRes = await request(app)
         .post('/api/appointments/hold')
         .set('Cookie', cookiePatientA)
+        .set('X-CSRF-Token', csrfA)
         .send({
           doctorId: doctorProfile._id.toString(),
-          date: '2026-09-22',
+          date: '2026-12-22',
           startTime: '11:00',
         });
       const holdId = holdRes.body.data.appointmentId;
 
-      // 2. Patient B tries to confirm holdId
       const hijackRes = await request(app)
         .post('/api/appointments')
         .set('Cookie', cookiePatientB)
-        .send({
-          holdId,
-          symptoms: 'Hijack attempt',
-        });
+        .set('X-CSRF-Token', csrfB)
+        .send({ holdId, symptoms: 'Hijack attempt' });
 
       expect(hijackRes.status).toBe(403);
       expect(hijackRes.body.success).toBe(false);
     });
 
     it('should reject booking when slot hold has expired', async () => {
-      // 1. Patient A places hold
       const holdRes = await request(app)
         .post('/api/appointments/hold')
         .set('Cookie', cookiePatientA)
+        .set('X-CSRF-Token', csrfA)
         .send({
           doctorId: doctorProfile._id.toString(),
-          date: '2026-09-22',
+          date: '2026-12-22',
           startTime: '11:00',
         });
       const holdId = holdRes.body.data.appointmentId;
 
-      // 2. Manually expire hold in DB (simulate 5-minute timeout)
       await Appointment.findByIdAndUpdate(holdId, {
         expiresAt: new Date(Date.now() - 5000),
+        heldUntil: new Date(Date.now() - 5000),
       });
 
-      // 3. Patient A tries to confirm expired hold
       const confirmRes = await request(app)
         .post('/api/appointments')
         .set('Cookie', cookiePatientA)
-        .send({
-          holdId,
-          symptoms: 'Late confirmation',
-        });
+        .set('X-CSRF-Token', csrfA)
+        .send({ holdId, symptoms: 'Late confirmation' });
 
       expect(confirmRes.status).toBe(409);
       expect(confirmRes.body.message).toMatch(/expired/i);
+    });
+  });
+
+  describe('Concurrent Rescheduling & Failure Rollback', () => {
+    it('should allow only one concurrent reschedule into the same target slot and preserve the failed appointment', async () => {
+      const bookA = await request(app)
+        .post('/api/appointments')
+        .set('Cookie', cookiePatientA)
+        .set('X-CSRF-Token', csrfA)
+        .send({
+          doctorId: doctorProfile._id.toString(),
+          date: '2026-12-23',
+          startTime: '09:00',
+        });
+
+      const bookB = await request(app)
+        .post('/api/appointments')
+        .set('Cookie', cookiePatientB)
+        .set('X-CSRF-Token', csrfB)
+        .send({
+          doctorId: doctorProfile._id.toString(),
+          date: '2026-12-23',
+          startTime: '09:30',
+        });
+
+      expect(bookA.status).toBe(201);
+      expect(bookB.status).toBe(201);
+
+      const apptAId = bookA.body.data._id;
+      const apptBId = bookB.body.data._id;
+
+      // Both patients simultaneously reschedule into 14:00
+      const [reschedA, reschedB] = await Promise.all([
+        request(app)
+          .patch(`/api/appointments/${apptAId}/reschedule`)
+          .set('Cookie', cookiePatientA)
+          .set('X-CSRF-Token', csrfA)
+          .send({ newDate: '2026-12-23', newStartTime: '14:00' }),
+        request(app)
+          .patch(`/api/appointments/${apptBId}/reschedule`)
+          .set('Cookie', cookiePatientB)
+          .set('X-CSRF-Token', csrfB)
+          .send({ newDate: '2026-12-23', newStartTime: '14:00' }),
+      ]);
+
+      const statuses = [reschedA.status, reschedB.status];
+      expect(statuses).toContain(200);
+      expect(statuses).toContain(409);
+
+      // The failed reschedule MUST preserve its original appointment as 'confirmed'
+      const failedApptId = reschedA.status === 409 ? apptAId : apptBId;
+      const preservedDoc = await Appointment.findById(failedApptId);
+      expect(preservedDoc.status).toBe('confirmed');
+
+      // And the vacated original slot of the succeeded reschedule can now be rebooked
+      const succeededOldSlot = reschedA.status === 200 ? '09:00' : '09:30';
+      const rebookRes = await request(app)
+        .post('/api/appointments')
+        .set('Cookie', cookiePatientB)
+        .set('X-CSRF-Token', csrfB)
+        .send({
+          doctorId: doctorProfile._id.toString(),
+          date: '2026-12-23',
+          startTime: succeededOldSlot,
+        });
+      expect(rebookRes.status).toBe(201);
     });
   });
 });

@@ -5,7 +5,7 @@ const { requireAuth, requireRole } = require('../middleware/auth.middleware');
 
 const { validate } = require('../middleware/validate.middleware');
 const { authLimiter, registerLimiter } = require('../middleware/rateLimiter.middleware');
-const { loginSchema, registerSchema } = require('../validators');
+const { loginSchema, registerSchema, acceptClinicInvitationSchema } = require('../validators');
 
 // Public Auth Endpoints (Protected by Rate Limiters & Zod Validation)
 router.post('/register', registerLimiter, validate(registerSchema), authController.register);
@@ -13,6 +13,8 @@ router.post('/login', authLimiter, validate(loginSchema), authController.login);
 router.post('/google', authLimiter, authController.googleAuth);
 router.post('/refresh', authLimiter, authController.refreshToken);
 router.post('/logout', authController.logout);
+router.post('/clinic-invitations/accept', authLimiter, validate(acceptClinicInvitationSchema), authController.acceptClinicInvitation);
+router.get('/csrf', authController.getCsrfToken);
 
 // Protected Auth Endpoints
 router.get('/me', requireAuth, authController.getMe);

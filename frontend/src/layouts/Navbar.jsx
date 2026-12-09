@@ -76,8 +76,8 @@ export function Navbar({ onMobileMenuToggle }) {
       <div className="flex items-center gap-2 sm:gap-3">
         {/* Status Indicator */}
         <div className="hidden lg:flex items-center">
-          <Badge variant="success" size="sm" dot>
-            HIPAA Compliant
+          <Badge variant="primary" size="sm" dot>
+            Verified Clinical Portal
           </Badge>
         </div>
 

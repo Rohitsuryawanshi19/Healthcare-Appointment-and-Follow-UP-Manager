@@ -6,6 +6,8 @@ node_modules/
 dist/
 build/
 coverage/
+.private-storage/
+backend/.private-storage/
 .vscode/
 .idea/
 *.log
@@ -14,3 +16,6 @@ yarn-debug.log*
 yarn-error.log*
 .DS_Store
 *.zip
+test-results/
+playwright-report/
+backups/

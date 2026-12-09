@@ -1,69 +1,63 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { ShieldCheck, Lock, Award, UserCheck, FileCheck, CheckCircle2 } from 'lucide-react';
-import { Card, CardContent } from '../ui/Card';
+import { ShieldCheck, Lock, UserCheck, FileCheck } from 'lucide-react';
 
 const trustPillars = [
   {
-    icon: ShieldCheck,
-    title: 'HIPAA & Privacy Compliant',
-    description: 'Strict adherence to global healthcare data protection benchmarks with audited role-based security policies.',
-  },
-  {
     icon: Lock,
-    title: '256-Bit End-to-End Encryption',
-    description: 'All patient health records, chief complaints, and clinical notes are encrypted at rest and in transit.',
+    title: 'HTTP-Only Cookie & CSRF Sessions',
+    description:
+      'Authentication tokens stay in HTTP-only cookies with refresh-token rotation, family replay revocation, and CSRF token checks on mutations.',
   },
   {
     icon: UserCheck,
-    title: '100% Verified Practitioners',
-    description: 'Every medical specialist undergo manual verification of credentials, medical council registration, and clinic affiliation.',
+    title: 'Revocable Server-Enforced Consent',
+    description:
+      'Every shared record check verifies active, unrevoked, unexpired patient consent by purpose, recipient, and category on the backend.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Admin-Reviewed Doctor Registry',
+    description:
+      'Public and patient doctor directories return only administrator-verified profiles and mark synthetic demo accounts transparently.',
   },
   {
     icon: FileCheck,
-    title: 'Audit Logging & Consent Tracking',
-    description: 'Complete audit logs of appointment modifications, cancellations, notes submissions, and notification deliveries.',
+    title: 'Append-Only Clinical Audit Log',
+    description:
+      'Consent changes, prescription updates, consultation completions, verification changes, and record downloads emit immutable audit events.',
   },
 ];
 
 export function TrustSection() {
   return (
-    <section className="py-20 bg-white border-b border-slate-200/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
-            <ShieldCheck className="w-3.5 h-3.5" /> Enterprise Trust & Compliance
+    <section id="trust" className="py-16 sm:py-20 bg-slate-50 border-b border-slate-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+        <div className="max-w-2xl space-y-2">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal-700">
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> Privacy, Consent & Controls
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            Security and privacy engineered into every layer.
+          <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+            Verifiable access controls engineered into the API layer
           </h2>
-          <p className="text-base text-slate-600">
-            Healthcare data requires the highest level of confidentiality. CareFlow guarantees patient safety, physician privacy, and compliance.
+          <p className="text-sm sm:text-base text-slate-600">
+            Security behaviors listed here reflect controls enforced directly in CareFlow’s authentication, consent, storage, and audit services.
           </p>
         </div>
 
-        {/* Pillars Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {trustPillars.map((pillar, idx) => {
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {trustPillars.map((pillar) => {
             const Icon = pillar.icon;
             return (
-              <motion.div
+              <div
                 key={pillar.title}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: idx * 0.08 }}
-                className="rounded-2xl border border-slate-200/90 bg-slate-50/50 p-6 space-y-3 hover:bg-white hover:shadow-sm hover:border-slate-300 transition-all"
+                className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3"
               >
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-600 font-bold">
-                  <Icon className="h-5 w-5" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 border border-teal-200/70 text-teal-700">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <h3 className="font-bold text-slate-900 text-base">{pillar.title}</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  {pillar.description}
-                </p>
-              </motion.div>
+                <h3 className="font-semibold text-slate-900 text-base">{pillar.title}</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">{pillar.description}</p>
+              </div>
             );
           })}
         </div>

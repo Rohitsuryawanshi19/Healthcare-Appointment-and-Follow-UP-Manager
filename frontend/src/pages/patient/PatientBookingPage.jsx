@@ -43,6 +43,8 @@ export default function PatientBookingPage() {
   const { user } = useAuth();
 
   // Wizard state: 1: Doctor, 2: Date & Slot, 3: Symptoms, 4: Review
+  const bookingForPatientId = searchParams.get('patientId') || '';
+  const bookingForName = searchParams.get('patientName') || '';
   const [currentStep, setCurrentStep] = useState(doctorId ? 2 : 1);
 
   // Doctors list for step 1 if not pre-selected
@@ -166,6 +168,7 @@ export default function PatientBookingPage() {
     try {
       const res = await appointmentService.holdSlot({
         doctorId: selectedDoctor._id,
+        ...(bookingForPatientId ? { patientId: bookingForPatientId } : {}),
         date: selectedDate,
         startTime: slotTime,
       });
@@ -214,6 +217,7 @@ export default function PatientBookingPage() {
       const res = await appointmentService.createAppointment({
         holdId: heldAppointmentId,
         doctorId: selectedDoctor._id,
+        ...(bookingForPatientId ? { patientId: bookingForPatientId } : {}),
         date: selectedDate,
         startTime: selectedSlot,
         symptoms: symptoms.trim(),
@@ -298,7 +302,7 @@ export default function PatientBookingPage() {
     <PageTransition className="space-y-6 text-left max-w-4xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <PageHeader
-          title="Schedule Clinical Consultation"
+          title={bookingForName ? `Book for ${bookingForName}` : 'Schedule Clinical Consultation'}
           description="Book your direct one-on-one session with a verified specialist."
         />
 

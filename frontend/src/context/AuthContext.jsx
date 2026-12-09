@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/authService';
+import { setCsrfToken } from '../services/api';
 import { connectSocket, disconnectSocket } from '../services/socket';
 import { useToast } from '../components/ui/Toast';
 
@@ -91,6 +92,7 @@ export function AuthProvider({ children }) {
       console.error('Logout error:', err);
     } finally {
       disconnectSocket();
+      setCsrfToken('');
       setUser(null);
     }
   };

@@ -1,8 +1,14 @@
 const { google } = require('googleapis');
 const jwt = require('jsonwebtoken');
-const { User, Appointment, Doctor } = require('../models');
+const { User, Appointment } = require('../models');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'careflow-super-secret-jwt-key-change-in-production';
+function getCalendarJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET is required for Google Calendar OAuth state verification.');
+  }
+  return secret;
+}
 
 /**
  * Helper to build Google OAuth2 Client
@@ -24,7 +30,7 @@ function generateAuthUrl(userId, returnTo = '/patient/profile') {
 
   const stateToken = jwt.sign(
     { userId, returnTo, purpose: 'calendar_oauth', iat: Math.floor(Date.now() / 1000) },
-    JWT_SECRET,
+    getCalendarJwtSecret(),
     { expiresIn: '15m' }
   );
 
@@ -51,7 +57,7 @@ async function handleOAuthCallback(code, stateToken) {
 
   let decoded;
   try {
-    decoded = jwt.verify(stateToken, JWT_SECRET);
+    decoded = jwt.verify(stateToken, getCalendarJwtSecret());
     if (decoded.purpose !== 'calendar_oauth') throw new Error('Invalid state purpose');
   } catch (err) {
     throw new Error('OAuth state verification failed or expired. Please try connecting again.');
@@ -62,11 +68,13 @@ async function handleOAuthCallback(code, stateToken) {
     throw new Error('Associated user account not found.');
   }
 
+  const oauth2Client = getOAuth2Client();
+  const isProd = process.env.NODE_ENV === 'production';
   let tokens;
   let calendarEmail = user.email;
 
-  // In test / mock mode where code is 'mock_auth_code'
-  if (code.startsWith('mock_') || code.startsWith('demo_') || !process.env.GOOGLE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET.includes('mock')) {
+  // Mock mode strictly limited to non-production environments
+  if (!isProd && (code.startsWith('mock_') || code.startsWith('demo_') || !process.env.GOOGLE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET.includes('mock'))) {
     tokens = {
       access_token: 'mock_access_token_' + Date.now(),
       refresh_token: 'mock_refresh_token_' + Date.now(),

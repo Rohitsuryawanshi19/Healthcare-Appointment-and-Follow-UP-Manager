@@ -25,11 +25,12 @@ export function AiSymptomChatWidget({ onApplySymptoms }) {
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState('');
+  const [emergencyBanner, setEmergencyBanner] = useState(null);
   const chatEndRef = useRef(null);
 
   useEffect(() => {
     if (isOpen) {
-      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      chatEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
     }
   }, [messages, isOpen, isStreaming]);
 
@@ -53,7 +54,13 @@ export function AiSymptomChatWidget({ onApplySymptoms }) {
       await aiChatService.streamChat({
         message: text,
         history: newHistory,
-        onChunk: (delta, accumulated) => {
+        onChunk: (delta, accumulated, rawPacket) => {
+          if (rawPacket?.emergencyEscalation) {
+            setEmergencyBanner({
+              contact: rawPacket.emergencyContact || 'local emergency services',
+              guidance: rawPacket.text || accumulated,
+            });
+          }
           setMessages((prev) => {
             const copy = [...prev];
             if (copy[assistantIndex]) {
@@ -62,7 +69,10 @@ export function AiSymptomChatWidget({ onApplySymptoms }) {
             return copy;
           });
         },
-        onComplete: (finalText) => {
+        onComplete: (finalText, rawPacket) => {
+          if (rawPacket?.emergencyEscalation) {
+            setEmergencyBanner((prev) => prev || { contact: 'local emergency services', guidance: finalText });
+          }
           setIsStreaming(false);
         },
         onError: (err) => {
@@ -173,6 +183,21 @@ export function AiSymptomChatWidget({ onApplySymptoms }) {
             <div ref={chatEndRef} />
           </div>
 
+          {emergencyBanner && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-950 text-xs space-y-1.5"
+            >
+              <p className="font-bold flex items-center gap-1.5 text-rose-800">
+                <AlertCircle className="h-4 w-4 shrink-0" /> Immediate Emergency Guidance ({emergencyBanner.contact})
+              </p>
+              <p>{emergencyBanner.guidance}</p>
+              <p className="text-[11px] font-semibold">
+                Chatbot symptom exploration stopped so urgent care is not delayed.
+              </p>
+            </div>
+          )}
+
           {error && (
             <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
               <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
@@ -191,15 +216,19 @@ export function AiSymptomChatWidget({ onApplySymptoms }) {
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Describe your symptoms (e.g. onset, severity, triggers)..."
-              disabled={isStreaming}
+              placeholder={
+                emergencyBanner
+                  ? 'Emergency guidance displayed — seek urgent care first'
+                  : 'Describe your symptoms (e.g. onset, severity, triggers)...'
+              }
+              disabled={isStreaming || Boolean(emergencyBanner)}
               className="flex-1 text-xs"
             />
             <Button
               type="submit"
               variant="primary"
               size="md"
-              disabled={!input.trim() || isStreaming}
+              disabled={!input.trim() || isStreaming || Boolean(emergencyBanner)}
               isLoading={isStreaming}
               rightIcon={<Send className="h-3.5 w-3.5" />}
             >
@@ -209,7 +238,7 @@ export function AiSymptomChatWidget({ onApplySymptoms }) {
 
           {/* Clinical Safety Footnote */}
           <p className="text-[10px] text-slate-400 text-center leading-tight">
-            🛡️ <em>CareFlow AI is an exploratory screening assistant. It does not provide medical diagnoses or prescribe medications. In an emergency, call local emergency services immediately.</em>
+            <em>CareFlow AI is an AI-assisted preparation tool. It cannot diagnose, and low-urgency notes never rule out serious illness. In an emergency, contact local emergency services immediately.</em>
           </p>
         </CardContent>
       )}
